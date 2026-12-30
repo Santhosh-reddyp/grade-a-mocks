@@ -21,7 +21,7 @@ function draw(){
   <div class="seg" role="group" aria-label="Subject">${SUBJ.map(s=>`<button data-s="${s}" aria-pressed="${s===sub}">${SHORT[s]}</button>`).join('')}</div>${heldBox()}
   <div class="scroll"><table class="ct"><thead><tr><th>Chapter</th>${YRS.map(y=>`<th class="n y">${y}</th>`).join('')}<th class="n">Total</th><th>Practised</th></tr></thead><tbody>${list.map(c=>{
     let n=0,d=0,r=0;for(const y of yrs())for(const i of left(c,y)){n++;const a=p[y+'-'+i];if(a!=null&&a[0]!=null){d++;if(a[1])r++}}
-    return`<tr><td><button class="lk" data-c="${c.id}">${esc(c.t)}</button></td>${YRS.map(y=>{const k=(c.items[y]||[]).length;return`<td class="n y" style="background:rgba(28,90,148,${k?(.06+.34*k/max).toFixed(2):0})">${k||''}</td>`}).join('')}<td class="n"><b>${c.n}</b></td><td>${d?`${d} of ${n}, ${r} right`:n?`0 of ${n}`:'Hidden years only'}</td></tr>`}).join('')}</tbody></table></div></div>`);
+    return`<tr><td><button class="lk" data-c="${c.id}">${esc(c.t)}</button><span class="ex">${full(c)===c.n?`All ${c.n} explained`:`${full(c)} of ${c.n} explained so far`}</span></td>${YRS.map(y=>{const k=(c.items[y]||[]).length;return`<td class="n y" style="background:rgba(28,90,148,${k?(.06+.34*k/max).toFixed(2):0})">${k||''}</td>`}).join('')}<td class="n"><b>${c.n}</b></td><td>${d?`${d} of ${n}, ${r} right`:n?`0 of ${n}`:'Hidden years only'}</td></tr>`}).join('')}</tbody></table></div></div>`);
   $('bk').onclick=home;
   main.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{sub=b.dataset.s;store.set('lsub',sub);draw();main.querySelector(`[data-s="${sub}"]`).focus()});
   $('held').onchange=e=>{store.set('lheld',e.target.checked);const y=scrollY;draw();scrollTo(0,y);$('held').focus()};
@@ -30,7 +30,11 @@ function draw(){
 const ref=(y,q)=>`<p class="tag">${y} paper, Q${q.o}</p>`;
 // an unanswered question: options can be chosen and changed, nothing is given away until Show answer
 const ask1=(P,y,i,pick)=>{const q=P[y].q[i];return ref(y,q)+bl(q.q)+`<div class="ops">${q.a.map((o,j)=>`<button class="po" data-j="${j}" aria-pressed="${pick===j}"><b>${L[j]}.</b><span>${bl(o)}</span></button>`).join('')}</div><button class="p sa">Show answer</button>`};
-const done1=(P,c,y,i,a)=>{const q=P[y].q[i],w=c.warn[y+'-'+i];return ref(y,q)+bl(q.q)+`<div class="ops">${opts(q,a,1)}</div><p class="res" tabindex="-1"><b>${a==null?`The answer is ${L[q.k]}.`:a===q.k?'Right.':`Wrong. The answer is ${L[q.k]}.`}</b></p>${w?`<p class="mut">${w}</p>`:q.n?`<p class="mut">${esc(q.n)}</p>`:''}`};
+// working for one question; a set also has shared first steps
+const li=a=>`<ol>${a.map(x=>`<li>${x}</li>`).join('')}</ol>`;
+const work1=s=>!s?'':`<div class="wk w1"><h3>Working</h3>${s.length>1?`<details open><summary>First steps for the whole set</summary>${li(s[0])}</details>`:''}${li(s[s.length-1])}</div>`;
+const full=c=>c.solved.reduce((n,s)=>n+s.q.length,0)+Object.keys(c.sol).length;
+const done1=(P,c,y,i,a)=>{const q=P[y].q[i],w=c.warn[y+'-'+i];return ref(y,q)+bl(q.q)+`<div class="ops">${opts(q,a,1)}</div><p class="res" tabindex="-1"><b>${a==null?`The answer is ${L[q.k]}.`:a===q.k?'Right.':`Wrong. The answer is ${L[q.k]}.`}</b></p>${work1(c.sol[y+'-'+i])}${w?`<p class="mut">${w}</p>`:q.n?`<p class="mut">${esc(q.n)}</p>`:''}`};
 const chosen=box=>{const b=box.querySelector('.po[aria-pressed=true]');return b?+b.dataset.j:null};
 const choose=b=>{const on=b.getAttribute('aria-pressed')==='true';b.parentNode.querySelectorAll('.po').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed',String(!on))};
 async function chapter(c){
@@ -41,10 +45,10 @@ async function chapter(c){
   const order=CH.filter(x=>x.s===c.s).sort((a,b)=>b.n-a.n),nx=order[order.indexOf(c)+1];
   show('learn',`<div class="lr"><button id="bk">Back to chapters</button><h1>${esc(c.t)}</h1><p>${c.how}</p>
   <h2>Fastest way</h2><ol>${c.fast.map(x=>`<li>${x}</li>`).join('')}</ol>
-  <h2>Past questions with full working</h2><p>Try each one first. Choose an option, then press Show answer.</p>${c.solved.map((s,n)=>{const f=s.q[0],g=P[f[0]].q[f[1]].g,one=s.q.length===1;
+  <h2>Learn from these first</h2><p>Try each one. Choose an option, then press Show answer.</p>${c.solved.map((s,n)=>{const f=s.q[0],g=P[f[0]].q[f[1]].g,one=s.q.length===1;
     return`<article class="sv"><div>${g>=0?`<details open><summary>Directions</summary>${bl(P[f[0]].groups[g])}</details>`:''}${s.q.map(([y,i])=>`<div class="tq" data-n="${n}" data-q="${y}-${i}">${ask1(P,y,i,null)}</div>`).join('')}</div><div class="wk" id="wk${n}">${one?'<p class="mut">The working appears here after you press Show answer.</p>':`<p class="mut">The working covers all ${s.q.length} questions and gives their answers.</p><button data-w="${n}">Show working</button>`}</div></article>`}).join('')}
   <details class="trp"><summary>Traps in the papers (gives away some answers)</summary><ul>${c.traps.map(x=>`<li>${x}</li>`).join('')}</ul></details>
-  <h2 id="pq">Practise the rest</h2>${heldBox()}${ys.length?`<div class="seg" role="group" aria-label="Paper">${ys.map(y=>`<button data-y="${y}">${y}</button>`).join('')}</div><p id="sc" role="status"></p><div id="pl2"></div><p class="seg"><button id="rs">Clear my answers for this paper</button>${nx?` <button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button>`:''}</p>`:`<p>${held()?'Every question of this chapter is solved above.':'The remaining questions of this chapter are in the hidden papers.'}</p>${nx?`<p><button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button></p>`:''}`}</div>`);
+  <h2 id="pq">Every other question in this chapter</h2><p>${full(c)===c.n?'All of these have full working too. It opens with the answer.':'These show the answer. Full working is being added chapter by chapter.'}</p>${heldBox()}${ys.length?`<div class="seg" role="group" aria-label="Paper">${ys.map(y=>`<button data-y="${y}">${y}</button>`).join('')}</div><p id="sc" role="status"></p><div id="pl2"></div><p class="seg"><button id="rs">Clear my answers for this paper</button>${nx?` <button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button>`:''}</p>`:`<p>${held()?'Every question of this chapter is solved above.':'The remaining questions of this chapter are in the hidden papers.'}</p>${nx?`<p><button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button></p>`:''}`}</div>`);
   $('bk').onclick=draw;if($('nx2'))$('nx2').onclick=()=>chapter(nx);
   const work=n=>{$('wk'+n).innerHTML=`<h3>Working</h3><ol>${c.solved[n].st.map(x=>`<li>${x}</li>`).join('')}</ol>`};
   main.querySelectorAll('.tq').forEach(t=>t.onclick=e=>{const b=e.target.closest('.po');if(b)return choose(b);if(!e.target.closest('.sa'))return;
