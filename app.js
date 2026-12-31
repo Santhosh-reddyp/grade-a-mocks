@@ -45,8 +45,9 @@ function home(){
   const say=x=>x.best!==null?`Best ${num(x.best)} of ${x.max}`:x.n?'No full mock yet':x.plan&&today<EXAM?`Planned for ${dm(x.plan)}`:'Not taken yet';
   let cur=nx||list[0];
   show('home',`<div class="home"><div class="track"><div class="stage"><canvas id="cv" aria-hidden="true"></canvas>
-  <div class="top"><h1>Grade A mock papers</h1><span class="tb"><button class="g solid" id="chs">Chapters</button><button class="g solid" id="fst">Fast solutions</button><button class="g solid" id="rvs">Revision</button>${live?`<button class="g solid" id="resume">Resume ${esc(live.y)}, ${fmt(live.left)} left</button>`:'<button class="g" id="all">All papers</button>'}</span></div>
-  <div class="s1"><div><p class="nm" id="nm"></p><div class="dots" role="group" aria-label="Choose a paper">${list.map((x,i)=>`<button class="dot" data-i="${i}" style="--a:${x.hue[0]};--b:${x.hue[1]}" aria-label="${x.y}"></button>`).join('')}</div></div><button class="g solid big" id="open"></button></div>
+  <div class="top"><span class="tag2">${left>0?`18 Jan, ${left} ${left===1?'day':'days'} left`:'Nine past papers'}</span><span class="tb"><button class="g solid" id="chs">Chapters</button><button class="g solid" id="fst">Fast solutions</button><button class="g solid" id="rvs">Revision</button>${live?`<button class="g solid" id="resume">Resume ${esc(live.y)}, ${fmt(live.left)} left</button>`:'<button class="g" id="all">All papers</button>'}</span></div>
+  <h1 class="hero"><span>RBI</span> <em>Grade A</em> <span>Prep</span></h1>
+  <div class="s1"><div><p class="nm" id="nm"></p><div class="dots" role="group" aria-label="Choose a paper">${list.map((x,i)=>`<button class="dot" data-i="${i}" style="--a:${x.hue[0]};--b:${x.hue[1]}" aria-label="${x.y}">${x.y}</button>`).join('')}</div></div><button class="g solid big" id="open"></button></div>
   <p class="s2">${left>0?`${left===1?'day':'days'} to the 18 January exam`:'Nine papers, one more try'}</p>
   <div class="s3"><h2>Pick a paper</h2><p>Your best Grade A mock sets the height of each stack.</p></div>
   <div class="stacks">${list.map(x=>`<button class="st" data-y="${x.y}"><b>${x.y}</b><span>${say(x)}</span></button>`).join('')}</div>
@@ -73,7 +74,7 @@ function home(){
 }
 // the 3D library loads after the page is usable; without it the list of papers still works
 let lib=null;
-function three(){return lib||=Promise.all([new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';s.onload=ok;s.onerror=no;document.head.append(s)}),Promise.race([Promise.all([document.fonts?.load('400 40px "Abril Fatface"','0123456789'),document.fonts?.load('700 40px "Instrument Sans"')]).catch(()=>{}),new Promise(r=>setTimeout(r,2500))])])}
+function three(){return lib||=Promise.all([new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';s.onload=ok;s.onerror=no;document.head.append(s)}),Promise.race([Promise.all([document.fonts?.load('400 40px "Archivo Black"','0123456789'),document.fonts?.load('700 40px "Instrument Sans"')]).catch(()=>{}),new Promise(r=>setTimeout(r,2500))])])}
 const MODE={A:'Grade A mock',F:'All 200 questions'};
 function plan(p,mode){
   const s=ORDER.filter(k=>mode==='A'||mode==='F'||mode===k).map(k=>{const q=p.q.map((q,i)=>i).filter(i=>p.q[i].s===k&&(mode==='F'||p.q[i].m));return{s:k,q,t:q.length*PACE[k]}});
