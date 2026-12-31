@@ -17,7 +17,7 @@ async function index(){
 function draw(){
   const p=prac(),list=CH.filter(c=>c.s===sub).sort((a,b)=>b.n-a.n),max=Math.max(...list.flatMap(c=>YRS.map(y=>(c.items[y]||[]).length)));
   show('learn',`<div class="lr"><button id="bk">Back to papers</button><h1>Chapters</h1>
-  <p>Every Quantitative Aptitude, Reasoning and English question from the nine papers, sorted by chapter. Each chapter has past questions with full working first, then the rest to practise. Answers stay hidden until you ask for them. The most asked chapter is on top.</p>
+  <p>Every Quantitative Aptitude, Reasoning and English question from the nine papers, sorted by chapter. Each chapter starts with the types of questions asked, then has past questions with full working, then the rest to practise. Answers stay hidden until you ask for them. The most asked chapter is on top.</p>
   <div class="seg" role="group" aria-label="Subject">${SUBJ.map(s=>`<button data-s="${s}" aria-pressed="${s===sub}">${SHORT[s]}</button>`).join('')}</div>${heldBox()}
   <div class="scroll"><table class="ct"><thead><tr><th>Chapter</th>${YRS.map(y=>`<th class="n y">${y}</th>`).join('')}<th class="n">Total</th><th>Practised</th></tr></thead><tbody>${list.map(c=>{
     let n=0,d=0,r=0;for(const y of yrs())for(const i of left(c,y)){n++;const a=p[y+'-'+i];if(a!=null&&a[0]!=null){d++;if(a[1])r++}}
@@ -37,13 +37,16 @@ const full=c=>c.solved.reduce((n,s)=>n+s.q.length,0)+Object.keys(c.sol).length;
 const done1=(P,c,y,i,a)=>{const q=P[y].q[i],w=c.warn[y+'-'+i];return ref(y,q)+bl(q.q)+`<div class="ops">${opts(q,a,1)}</div><p class="res" tabindex="-1"><b>${a==null?`The answer is ${L[q.k]}.`:a===q.k?'Right.':`Wrong. The answer is ${L[q.k]}.`}</b></p>${work1(c.sol[y+'-'+i])}${w?`<p class="mut">${w}</p>`:q.n?`<p class="mut">${esc(q.n)}</p>`:''}`};
 const chosen=box=>{const b=box.querySelector('.po[aria-pressed=true]');return b?+b.dataset.j:null};
 const choose=b=>{const on=b.getAttribute('aria-pressed')==='true';b.parentNode.querySelectorAll('.po').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed',String(!on))};
+// question types asked in this chapter, most asked first
+const types=c=>{const ys=YRS.filter(y=>c.items[y]),m=Math.max(...c.ty.flatMap(t=>Object.values(t[1]))),sum=t=>Object.values(t[1]).reduce((a,b)=>a+b,0);
+  return`<h2>Types of questions asked</h2><div class="scroll"><table class="ct ty"><thead><tr><th>Type</th>${ys.map(y=>`<th class="n y">${y}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${c.ty.map(t=>`<tr><td>${esc(t[0])}<span class="ex yl">${Object.keys(t[1]).join(', ')}</span></td>${ys.map(y=>{const k=t[1][y]||0;return`<td class="n y" style="background:rgba(28,90,148,${k?(.06+.34*k/m).toFixed(2):0})">${k||''}</td>`}).join('')}<td class="n"><b>${sum(t)}</b></td></tr>`).join('')}</tbody></table></div>`};
 async function chapter(c){
   show('learn','<p>Loading the chapter…</p>');
   const P={};try{await Promise.all([...new Set([...yrs().filter(y=>c.items[y]),...c.solved.flatMap(s=>s.q.map(x=>x[0]))])].map(async y=>P[y]=await paper(y)))}catch{return fail()}
   const ys=yrs().filter(y=>left(c,y).length),pr=prac();
   let cur=ys.find(y=>left(c,y).some(i=>pr[y+'-'+i]==null))||ys[0];
   const order=CH.filter(x=>x.s===c.s).sort((a,b)=>b.n-a.n),nx=order[order.indexOf(c)+1];
-  show('learn',`<div class="lr"><button id="bk">Back to chapters</button><h1>${esc(c.t)}</h1><p>${c.how}</p>
+  show('learn',`<div class="lr"><button id="bk">Back to chapters</button><h1>${esc(c.t)}</h1><p>${c.how}</p>${types(c)}
   <h2>Fastest way</h2><ol>${c.fast.map(x=>`<li>${x}</li>`).join('')}</ol>
   <h2>Learn from these first</h2><p>Try each one. Choose an option, then press Show answer.</p>${c.solved.map((s,n)=>{const f=s.q[0],g=P[f[0]].q[f[1]].g,one=s.q.length===1;
     return`<article class="sv"><div>${g>=0?`<details open><summary>Directions</summary>${bl(P[f[0]].groups[g])}</details>`:''}${s.q.map(([y,i])=>`<div class="tq" data-n="${n}" data-q="${y}-${i}">${ask1(P,y,i,null)}</div>`).join('')}</div><div class="wk" id="wk${n}">${one?'<p class="mut">The working appears here after you press Show answer.</p>':`<p class="mut">The working covers all ${s.q.length} questions and gives their answers.</p><button data-w="${n}">Show working</button>`}</div></article>`}).join('')}
