@@ -45,7 +45,7 @@ function home(){
   const say=x=>x.best!==null?`Best ${num(x.best)} of ${x.max}`:x.n?'No full mock yet':x.plan&&today<EXAM?`Planned for ${dm(x.plan)}`:'Not taken yet';
   let cur=nx||list[0];
   show('home',`<div class="home"><div class="track"><div class="stage"><canvas id="cv" aria-hidden="true"></canvas>
-  <div class="top"><h1>Grade A mock papers</h1><span class="tb"><button class="g" id="chs">Chapters</button>${live?`<button class="g solid" id="resume">Resume ${esc(live.y)}, ${fmt(live.left)} left</button>`:'<button class="g" id="all">All papers</button>'}</span></div>
+  <div class="top"><h1>Grade A mock papers</h1><span class="tb"><button class="g solid" id="chs">Chapters</button>${live?`<button class="g solid" id="resume">Resume ${esc(live.y)}, ${fmt(live.left)} left</button>`:'<button class="g" id="all">All papers</button>'}</span></div>
   <div class="s1"><div><p class="nm" id="nm"></p><div class="dots" role="group" aria-label="Choose a paper">${list.map((x,i)=>`<button class="dot" data-i="${i}" style="--a:${x.hue[0]};--b:${x.hue[1]}" aria-label="${x.y}"></button>`).join('')}</div></div><button class="g solid big" id="open"></button></div>
   <p class="s2">${left>0?`${left===1?'day':'days'} to the 18 January exam`:'Nine papers, one more try'}</p>
   <div class="s3"><h2>Pick a paper</h2><p>Your best Grade A mock sets the height of each stack.</p></div>

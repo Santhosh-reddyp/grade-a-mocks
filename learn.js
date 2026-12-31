@@ -17,24 +17,26 @@ async function index(){
 function draw(){
   const p=prac(),list=CH.filter(c=>c.s===sub).sort((a,b)=>b.n-a.n),max=Math.max(...list.flatMap(c=>YRS.map(y=>(c.items[y]||[]).length)));
   show('learn',`<div class="lr"><button id="bk">Back to papers</button><h1>Chapters</h1>
-  <p>Every Quantitative Aptitude, Reasoning and English question from the nine papers, sorted by chapter. Each chapter starts with the types of questions asked, then has past questions with full working, then the rest to practise. Answers stay hidden until you ask for them. The most asked chapter is on top.</p>
+  <p>Every Quantitative Aptitude, Reasoning and English question from the nine papers, sorted by chapter. Under each chapter name you can see the types of questions asked, with how many times each came. Open a chapter for the years, then past questions with full working, then the rest to practise. Answers stay hidden until you ask for them. The most asked chapter is on top.</p>
   <div class="seg" role="group" aria-label="Subject">${SUBJ.map(s=>`<button data-s="${s}" aria-pressed="${s===sub}">${SHORT[s]}</button>`).join('')}</div>${heldBox()}
   <div class="scroll"><table class="ct"><thead><tr><th>Chapter</th>${YRS.map(y=>`<th class="n y">${y}</th>`).join('')}<th class="n">Total</th><th>Practised</th></tr></thead><tbody>${list.map(c=>{
     let n=0,d=0,r=0;for(const y of yrs())for(const i of left(c,y)){n++;const a=p[y+'-'+i];if(a!=null&&a[0]!=null){d++;if(a[1])r++}}
-    return`<tr><td><button class="lk" data-c="${c.id}">${esc(c.t)}</button><span class="ex">${full(c)===c.n?`All ${c.n} explained`:`${full(c)} of ${c.n} explained so far`}</span></td>${YRS.map(y=>{const k=(c.items[y]||[]).length;return`<td class="n y" style="background:rgba(28,90,148,${k?(.06+.34*k/max).toFixed(2):0})">${k||''}</td>`}).join('')}<td class="n"><b>${c.n}</b></td><td>${d?`${d} of ${n}, ${r} right`:n?`0 of ${n}`:'Hidden years only'}</td></tr>`}).join('')}</tbody></table></div></div>`);
+    return`<tr><td><button class="lk" data-c="${c.id}">${esc(c.t)}</button><span class="ex">${full(c)===c.n?`All ${c.n} explained`:`${full(c)} of ${c.n} explained so far`}</span><span class="tl"><b>Types:</b> ${c.ty.map(t=>`<span>${esc(t[0])} (${Object.values(t[1]).reduce((a,b)=>a+b,0)})</span>`).join('; ')}</span></td>${YRS.map(y=>{const k=(c.items[y]||[]).length;return`<td class="n y" style="background:rgba(28,90,148,${k?(.06+.34*k/max).toFixed(2):0})">${k||''}</td>`}).join('')}<td class="n"><b>${c.n}</b></td><td>${d?`${d} of ${n}, ${r} right`:n?`0 of ${n}`:'Hidden years only'}</td></tr>`}).join('')}</tbody></table></div></div>`);
   $('bk').onclick=home;
   main.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{sub=b.dataset.s;store.set('lsub',sub);draw();main.querySelector(`[data-s="${sub}"]`).focus()});
   $('held').onchange=e=>{store.set('lheld',e.target.checked);const y=scrollY;draw();scrollTo(0,y);$('held').focus()};
   main.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>chapter(CH.find(c=>c.id===b.dataset.c)));
 }
-const ref=(y,q)=>`<p class="tag">${y} paper, Q${q.o}</p>`;
+// a worked example can belong to another chapter, so look the type up in all of them
+const typ=k=>{const c=CH.find(c=>k in c.qt);return c.ty[c.qt[k]][0]};
+const ref=(y,i,q)=>`<p class="tag">${y} paper, Q${q.o}<span class="qt">Type: ${esc(typ(y+'-'+i))}</span></p>`;
 // an unanswered question: options can be chosen and changed, nothing is given away until Show answer
-const ask1=(P,y,i,pick)=>{const q=P[y].q[i];return ref(y,q)+bl(q.q)+`<div class="ops">${q.a.map((o,j)=>`<button class="po" data-j="${j}" aria-pressed="${pick===j}"><b>${L[j]}.</b><span>${bl(o)}</span></button>`).join('')}</div><button class="p sa">Show answer</button>`};
+const ask1=(P,y,i,pick)=>{const q=P[y].q[i];return ref(y,i,q)+bl(q.q)+`<div class="ops">${q.a.map((o,j)=>`<button class="po" data-j="${j}" aria-pressed="${pick===j}"><b>${L[j]}.</b><span>${bl(o)}</span></button>`).join('')}</div><button class="p sa">Show answer</button>`};
 // working for one question; a set also has shared first steps
 const li=a=>`<ol>${a.map(x=>`<li>${x}</li>`).join('')}</ol>`;
 const work1=s=>!s?'':`<div class="wk w1"><h3>Working</h3>${s.length>1?`<details open><summary>First steps for the whole set</summary>${li(s[0])}</details>`:''}${li(s[s.length-1])}</div>`;
 const full=c=>c.solved.reduce((n,s)=>n+s.q.length,0)+Object.keys(c.sol).length;
-const done1=(P,c,y,i,a)=>{const q=P[y].q[i],w=c.warn[y+'-'+i];return ref(y,q)+bl(q.q)+`<div class="ops">${opts(q,a,1)}</div><p class="res" tabindex="-1"><b>${a==null?`The answer is ${L[q.k]}.`:a===q.k?'Right.':`Wrong. The answer is ${L[q.k]}.`}</b></p>${work1(c.sol[y+'-'+i])}${w?`<p class="mut">${w}</p>`:q.n?`<p class="mut">${esc(q.n)}</p>`:''}`};
+const done1=(P,c,y,i,a)=>{const q=P[y].q[i],w=c.warn[y+'-'+i];return ref(y,i,q)+bl(q.q)+`<div class="ops">${opts(q,a,1)}</div><p class="res" tabindex="-1"><b>${a==null?`The answer is ${L[q.k]}.`:a===q.k?'Right.':`Wrong. The answer is ${L[q.k]}.`}</b></p>${work1(c.sol[y+'-'+i])}${w?`<p class="mut">${w}</p>`:q.n?`<p class="mut">${esc(q.n)}</p>`:''}`};
 const chosen=box=>{const b=box.querySelector('.po[aria-pressed=true]');return b?+b.dataset.j:null};
 const choose=b=>{const on=b.getAttribute('aria-pressed')==='true';b.parentNode.querySelectorAll('.po').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed',String(!on))};
 // question types asked in this chapter, most asked first
