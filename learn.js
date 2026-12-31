@@ -12,7 +12,7 @@ const fail=()=>{show('learn','<p>The chapters did not load. Check your connectio
 
 async function index(){
   show('learn','<p>Loading chapters…</p>');
-  try{CH||=JSON.parse(PACK.data['chapters.json'])}catch{return fail()}
+  try{CH||=await getCh()}catch{return fail()}
   draw()}
 function draw(){
   const p=prac(),list=CH.filter(c=>c.s===sub).sort((a,b)=>b.n-a.n),max=Math.max(...list.flatMap(c=>YRS.map(y=>(c.items[y]||[]).length)));
@@ -70,5 +70,44 @@ async function chapter(c){
   $('rs').onclick=()=>{const p=prac();for(const i of left(c,cur))delete p[cur+'-'+i];store.set('prac',p);list()};
   list();
 }
-window.learn=index;
+/* Fast solutions: one past question for each type, with a time-saving solution. */
+let FX=null,fsub=store.get('fsub','QA');
+const WAIT={2026:'2 January',2025:'7 January',2024:'12 January'};
+async function fast(){
+  show('fast','<p>Loading…</p>');
+  try{CH||=await getCh();FX||=await getFx()}catch{return fail()}
+  fdraw()}
+function fdraw(){
+  const list=CH.filter(c=>c.s===fsub).sort((a,b)=>b.n-a.n);
+  show('fast',`<div class="lr"><button id="bk">Back to papers</button><h1>Fast solutions</h1>
+  <p>One real question for every type asked in the nine papers. Try it first. Then open the fast solution: how to spot the type, the slow way to avoid, and the quick way step by step.</p>
+  <div class="seg" role="group" aria-label="Subject">${SUBJ.map(s=>`<button data-s="${s}" aria-pressed="${s===fsub}">${SHORT[s]}</button>`).join('')}</div>
+  <div class="scroll"><table class="ct"><thead><tr><th>Chapter</th><th class="n">Types</th><th class="n">Questions</th></tr></thead><tbody>${list.map(c=>`<tr><td><button class="lk" data-c="${c.id}">${esc(c.t)}</button><span class="tl">${c.ty.map(t=>esc(t[0])).join('; ')}</span></td><td class="n"><b>${c.ty.length}</b></td><td class="n">${c.n}</td></tr>`).join('')}</tbody></table></div></div>`);
+  $('bk').onclick=home;
+  main.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{fsub=b.dataset.s;store.set('fsub',fsub);fdraw();main.querySelector(`[data-s="${fsub}"]`).focus()});
+  main.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>fchap(CH.find(c=>c.id===b.dataset.c)))}
+async function fchap(c){
+  show('fast','<p>Loading the chapter…</p>');
+  const F=FX.find(f=>f.id===c.id).ty,P={};
+  try{await Promise.all([...new Set(F.map(f=>f.q[0]))].map(async y=>P[y]=await paper(y)))}catch{return fail()}
+  const order=CH.filter(x=>x.s===c.s).sort((a,b)=>b.n-a.n),nx=order[order.indexOf(c)+1],seen=new Set();
+  const dirs=(y,i)=>{const g=P[y].q[i].g;if(g<0)return'';const k=y+'-'+g,h=bl(P[y].groups[g]),open=!seen.has(k)&&h.replace(/<[^>]+>/g,'').length<1900;seen.add(k);return`<details ${open?'open':''}><summary>${c.id==='rc'?'Passage':'Directions'}${open?'':' (press to open)'}</summary>${h}</details>`};
+  const ask=(n,pick)=>{const[y,i]=F[n].q;return dirs(y,i)+`<div class="tq">${ask1(P,y,i,pick).replace('Show answer</button>','Show fast solution</button>')}</div>`};
+  const more=f=>{const g={};f.o.forEach(([y,o])=>(g[y]||=[]).push(o));return Object.keys(g).map(y=>`${y}: Q${g[y].join(', Q')}`).join('. ')};
+  const sol=f=>`<h3>Slow way (skip this)</h3><p>${esc(f.n)}</p><h3>Fast way, step by step</h3>${li(f.st.map(esc))}<h3>Remember for this type</h3><p>${esc(f.r)}</p>`;
+  show('fast',`<div class="lr"><button id="bk">Back to all chapters</button><h1>${esc(c.t)}</h1><p>${c.ty.length} ${c.ty.length===1?'type':'types'}, one question each. Choose an option, then press Show fast solution.</p>
+  ${c.ty.map((t,n)=>{const f=F[n],y=f.q[0],k=Object.values(t[1]).reduce((a,b)=>a+b,0),m=more(f);
+    return`<section class="ft" id="ft${n}"><h2>Type ${n+1}: ${esc(t[0])}</h2><p class="mut">Asked ${k} ${k===1?'time':'times'}: ${Object.keys(t[1]).join(', ')}</p><p><b>How to spot it:</b> ${esc(f.s)}</p>
+    <article class="sv"><div class="fq" data-n="${n}">${HELD.includes(y)&&!held()?`<p>This type came only in the papers you are saving for mocks. The example is from the ${y} paper, planned for ${WAIT[y]}.</p><button class="p fo">Show it anyway</button>`:ask(n,null)}</div><div class="wk" id="fw${n}"><p class="mut">The fast solution opens here.</p></div></article>${m?`<p class="mut">More of this type in the papers: ${m}</p>`:''}</section>`}).join('')}
+  <p class="seg">${nx?`<button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button>`:''}</p></div>`);
+  $('bk').onclick=fdraw;if($('nx2'))$('nx2').onclick=()=>fchap(nx);
+  main.querySelectorAll('.fq').forEach(b=>b.onclick=e=>{const n=+b.dataset.n,o=e.target.closest('.po');if(o)return choose(o);
+    if(e.target.closest('.fo')){b.innerHTML=ask(n,null);return}
+    if(!e.target.closest('.sa'))return;
+    const t=b.querySelector('.tq'),[y,i]=F[n].q,a=chosen(t),q=P[y].q[i],w=$('fw'+n);
+    t.innerHTML=ref(y,i,q)+bl(q.q)+`<div class="ops">${opts(q,a,1)}</div><p class="res" tabindex="-1"><b>${a==null?`The answer is ${L[q.k]}.`:a===q.k?'Right.':`Wrong. The answer is ${L[q.k]}.`}</b></p>`;
+    w.innerHTML=sol(F[n]);t.querySelector('.res').focus({preventScroll:true})});
+}
+const getCh=()=>Promise.resolve(JSON.parse(PACK.data['chapters.json'])),getFx=()=>Promise.resolve(JSON.parse(PACK.data['fast.json']));
+window.learn=index;window.fastSol=fast;
 })();
