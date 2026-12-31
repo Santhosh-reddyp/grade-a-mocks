@@ -86,7 +86,7 @@ function fdraw(){
   $('bk').onclick=home;
   main.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{fsub=b.dataset.s;store.set('fsub',fsub);fdraw();main.querySelector(`[data-s="${fsub}"]`).focus()});
   main.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>fchap(CH.find(c=>c.id===b.dataset.c)))}
-async function fchap(c){
+async function fchap(c,at,back){
   show('fast','<p>Loading the chapter…</p>');
   const F=FX.find(f=>f.id===c.id).ty,P={};
   try{await Promise.all([...new Set(F.map(f=>f.q[0]))].map(async y=>P[y]=await paper(y)))}catch{return fail()}
@@ -100,7 +100,7 @@ async function fchap(c){
     return`<section class="ft" id="ft${n}"><h2>Type ${n+1}: ${esc(t[0])}</h2><p class="mut">Asked ${k} ${k===1?'time':'times'}: ${Object.keys(t[1]).join(', ')}</p><p><b>How to spot it:</b> ${esc(f.s)}</p>
     <article class="sv"><div class="fq" data-n="${n}">${HELD.includes(y)&&!held()?`<p>This type came only in the papers you are saving for mocks. The example is from the ${y} paper, planned for ${WAIT[y]}.</p><button class="p fo">Show it anyway</button>`:ask(n,null)}</div><div class="wk" id="fw${n}"><p class="mut">The fast solution opens here.</p></div></article>${m?`<p class="mut">More of this type in the papers: ${m}</p>`:''}</section>`}).join('')}
   <p class="seg">${nx?`<button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button>`:''}</p></div>`);
-  $('bk').onclick=fdraw;if($('nx2'))$('nx2').onclick=()=>fchap(nx);
+  $('bk').onclick=back||fdraw;if(back)$('bk').textContent='Back to revision';if($('nx2'))$('nx2').onclick=()=>fchap(nx);if(at!=null)$('ft'+at).scrollIntoView();
   main.querySelectorAll('.fq').forEach(b=>b.onclick=e=>{const n=+b.dataset.n,o=e.target.closest('.po');if(o)return choose(o);
     if(e.target.closest('.fo')){b.innerHTML=ask(n,null);return}
     if(!e.target.closest('.sa'))return;
@@ -109,5 +109,68 @@ async function fchap(c){
     w.innerHTML=sol(F[n]);t.querySelector('.res').focus({preventScroll:true})});
 }
 const getCh=()=>Promise.resolve(JSON.parse(PACK.data['chapters.json'])),getFx=()=>Promise.resolve(JSON.parse(PACK.data['fast.json']));
-window.learn=index;window.fastSol=fast;
+/* Revision: a timetable from 1 January to the day before the exam, with quick cards and a daily popup. */
+let PL=null;
+const getPl=()=>Promise.resolve(JSON.parse(PACK.data['plan.json']));
+const loadR=async()=>{CH||=await getCh();FX||=await getFx();PL||=await getPl()};
+const dte=d=>new Date(2027,0,d),mid=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
+const dno=()=>Math.round((mid()-dte(1))/864e5)+1; // 1 = 1 January, 18 = exam day
+const wd=d=>dte(d).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
+const rv=()=>store.get('rev',{});
+const info=([id,i])=>{const c=CH.find(c=>c.id===id);return{k:id+'|'+c.ty[i][0],c,i,n:c.ty[i][0],f:FX.find(f=>f.id===id).ty[i],q:Object.values(c.ty[i][1]).reduce((a,b)=>a+b,0)}};
+const doneIn=(p,r)=>p.t.filter(x=>r[info(x).k]).length;
+const early=d=>PL.filter(p=>p.d<d).flatMap(p=>p.t).map(info).filter(x=>!rv()[x.k]);
+const again=d=>PL.flatMap(p=>p.t).map(info).filter(x=>{const a=rv()[x.k];return a&&a[1]&&a[0]<d});
+const chaps=t=>[...new Set(t.map(x=>info(x).c.t))];
+const bySub=l=>SUBJ.map(s=>[s,l.filter(x=>x.c.s===s)]).filter(x=>x[1].length);
+const mockLine=p=>p.m?`${p.m} mock paper`:'';
+async function revise(){show('rev','<p>Loading…</p>');try{await loadR()}catch{return fail()}rlist()}
+function rlist(){
+  const r=rv(),t=dno(),all=PL.flatMap(p=>p.t),dn=all.filter(x=>r[info(x).k]).length;
+  show('rev',`<div class="lr"><button id="bk">Back to papers</button><h1>Revision</h1>
+  <p>${t<18?`${18-t} ${18-t===1?'day':'days'} to the exam on 18 January. `:''}Every type comes once by 15 January. The last two days are for the ones you found hard and the lists.</p>
+  <p><b>${dn} of ${all.length} types revised.</b></p>${t>=1&&t<=17?`<p><button class="p" id="td">Start today: ${wd(t)}</button></p>`:t<1?`<p>It starts on ${wd(1)}.</p>`:''}
+  <h2>Timetable</h2><div class="scroll"><table class="ct rt"><thead><tr><th>Day</th><th>What to revise</th><th class="n">Done</th></tr></thead><tbody>${PL.map(p=>`<tr${p.d===t?' class="now"':''}><td><button class="lk" data-d="${p.d}">${dte(p.d).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</button><span class="ex">${dte(p.d).toLocaleDateString('en-IN',{weekday:'long'})}${p.d===t?', today':''}</span></td><td>${p.m?`<b>${mockLine(p)}</b>, then light revision. `:''}${p.d===16?'Everything you marked “Revise again”, and the most asked types':p.d===17?'All the lists to remember. Nothing new.':chaps(p.t).map(esc).join(', ')}</td><td class="n">${p.t.length?`${doneIn(p,r)} of ${p.t.length}`:''}</td></tr>`).join('')}<tr><td><b>${dte(18).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</b></td><td><b>Exam day</b></td><td></td></tr></tbody></table></div></div>`);
+  $('bk').onclick=home;if($('td'))$('td').onclick=()=>rday(t);
+  main.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>rday(+b.dataset.d))}
+function rday(d){
+  const p=PL[d-1],t=dno(),now=d===t;
+  const top=d===16?PL.flatMap(p=>p.t).map(info).sort((a,b)=>b.q-a.q).slice(0,15):[];
+  const secs=[];
+  if(p.t.length)bySub(p.t.map(info)).forEach(([s,l])=>secs.push([SHORT[s],l]));
+  if(now||d===16){const a=again(d),e=early(d);if(a.length)secs.push(['Marked “Revise again”',a]);if(e.length)secs.push(['Left from earlier days',e])}
+  if(top.length)secs.push(['The most asked types',top]);
+  const facts=d===17?PL.flatMap(x=>x.d===2||x.d===7||x.d>15?[]:x.f):p.f,fx=SUBJ.map(s=>[s,facts.filter(f=>f[0]===s)]).filter(x=>x[1].length);
+  const wait=x=>{const y=x.f.q[0],w=PLAN[y];return w&&mid()<new Date(...w)};
+  const mark=x=>{const a=rv()[x.k];return a?`<span class="mk">${a[1]?'Revise again':'Done'}</span>`:''};
+  let id=0;const M=[];
+  const card=x=>{const n=id++;M.push(x);return`<article class="rc" id="rc${n}"><h3>${esc(x.n)}</h3><p class="mut">${esc(x.c.t)}, asked ${x.q} ${x.q===1?'time':'times'} ${mark(x)}</p><p><b>You see:</b> ${esc(x.f.s)}</p><p class="mut">Say the first step in your head. Then check.</p><button data-n="${n}" class="p rs">Check</button></article>`};
+  const lists=`<h2>Remember ${d===17?'all of these':now?'today':'on this day'}</h2>${fx.map(([s,l])=>`<h3>${SHORT[s]}</h3><ul>${l.map(f=>`<li>${esc(f[1])}</li>`).join('')}</ul>`).join('')}`;
+  show('rev',`<div class="lr"><button id="bk">Back to timetable</button><h1>${wd(d)}</h1>
+  <p>${p.m?`Take the ${p.m} mock first. Then do these few cards. `:''}${d===17?'Only read today.':'Revision only. Give each card a minute or two.'}</p>${p.d===17?lists:lists+secs.map(([h,l])=>`<h2>${h} <small>(${l.length})</small></h2><div class="rg">${l.map(card).join('')}</div>`).join('')}
+  <p class="seg">${d<17?`<button id="nd">See ${wd(d+1)}</button>`:''}</p></div>`);
+  $('bk').onclick=rlist;if($('nd'))$('nd').onclick=()=>rday(d+1);
+  main.querySelectorAll('.rg').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=+b.dataset.n,x=M[n],el=$('rc'+n);
+    if(b.classList.contains('rs')){const w=wait(x);b.previousElementSibling.remove();b.outerHTML=`<div class="wk"><h4 tabindex="-1">Remember</h4><p>${esc(x.f.r)}</p>${w?'<p class="mut">The example is from a paper you have not taken yet, so its steps open after that mock.</p>':`<details><summary>Fast steps on the ${x.f.q[0]} question</summary>${li(x.f.st.map(esc))}</details>`}</div><p class="seg"><button class="p ok1" data-n="${n}">Got it</button><button class="ag" data-n="${n}">Revise again</button>${w?'':`<button class="op1" data-n="${n}">Open the question</button>`}</p>`;el.querySelector('h4').focus({preventScroll:true})}
+    else if(b.classList.contains('op1'))fchap(x.c,x.i,()=>{rday(d);$('rc'+n)?.scrollIntoView()});
+    else{const r=rv();r[x.k]=[dno(),b.classList.contains('ag')?1:0];store.set('rev',r);el.querySelector('.seg').remove();el.querySelector('.mk')?.remove();el.querySelector('.mut').insertAdjacentHTML('beforeend',mark(x));el.classList.add('fin');el.querySelector('h3').tabIndex=-1;el.querySelector('h3').focus({preventScroll:true})}})}
+/* popup: once a day on the home page, until that day's cards are finished */
+async function revPop(){
+  const t=dno();if(t<1||t>18||store.get('revpop',0)===t||store.get('live',null))return;
+  try{await loadR()}catch{return}
+  if(main.dataset.v!=='home'||!exam.hidden||$('rdlg').open||$('dlg').open)return;
+  const d=$('rdlg'),p=PL[t-1],r=rv();
+  if(p&&p.t.length&&doneIn(p,r)===p.t.length&&!again(t).length)return;
+  const a=p?again(t).length:0,e=p?early(t).length:0;
+  d.innerHTML=t===18?`<h2 tabindex="-1">Exam day</h2><p>All the best. Read the question’s last line twice, and leave any question that takes too long.</p><div class="seg"><button class="p" id="rl">Close</button></div>`
+  :`<p class="mut">${wd(t)}. ${18-t} ${18-t===1?'day':'days'} to the exam.</p><h2 tabindex="-1">Today’s revision</h2>${p.m?`<p><b>Take the ${p.m} mock today.</b> Then do ${p.t.length} quick cards.</p>`:''}
+  ${t===16?'<p>Go through everything you marked “Revise again”, and the most asked types.</p>':t===17?'<p>Only read the lists to remember. Nothing new today.</p>':`<ul>${chaps(p.t).map(c=>`<li><b>${esc(c)}:</b> ${p.t.map(info).filter(x=>x.c.t===c).map(x=>esc(x.n)).join('; ')}</li>`).join('')}</ul>`}
+  ${a||e?`<p>${[a?`${a} marked “Revise again”`:'',e?`${e} left from earlier days`:''].filter(Boolean).join(' and ')} also ${a+e===1?'waits':'wait'} for you.</p>`:''}
+  <h3>Remember today</h3><ul>${SUBJ.map(s=>p.f.find(f=>f[0]===s)).filter(Boolean).map(f=>`<li>${esc(f[1])}</li>`).join('')}</ul>
+  <div class="seg"><button class="p" id="rg1">Start revision</button><button id="rl">Later</button></div>`;
+  const shut=()=>{store.set('revpop',t);if(d.open)d.close()};
+  d.onclose=()=>store.set('revpop',t);$('rl').onclick=shut;if($('rg1'))$('rg1').onclick=()=>{shut();show('rev','');rday(t)};
+  d.showModal();d.querySelector('h2').focus()}
+window.learn=index;window.fastSol=fast;window.revise=revise;window.revPop=revPop;
+if(main.dataset.v==='home')revPop();
 })();

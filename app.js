@@ -45,7 +45,7 @@ function home(){
   const say=x=>x.best!==null?`Best ${num(x.best)} of ${x.max}`:x.n?'No full mock yet':x.plan&&today<EXAM?`Planned for ${dm(x.plan)}`:'Not taken yet';
   let cur=nx||list[0];
   show('home',`<div class="home"><div class="track"><div class="stage"><canvas id="cv" aria-hidden="true"></canvas>
-  <div class="top"><h1>Grade A mock papers</h1><span class="tb"><button class="g solid" id="chs">Chapters</button><button class="g solid" id="fst">Fast solutions</button>${live?`<button class="g solid" id="resume">Resume ${esc(live.y)}, ${fmt(live.left)} left</button>`:'<button class="g" id="all">All papers</button>'}</span></div>
+  <div class="top"><h1>Grade A mock papers</h1><span class="tb"><button class="g solid" id="chs">Chapters</button><button class="g solid" id="fst">Fast solutions</button><button class="g solid" id="rvs">Revision</button>${live?`<button class="g solid" id="resume">Resume ${esc(live.y)}, ${fmt(live.left)} left</button>`:'<button class="g" id="all">All papers</button>'}</span></div>
   <div class="s1"><div><p class="nm" id="nm"></p><div class="dots" role="group" aria-label="Choose a paper">${list.map((x,i)=>`<button class="dot" data-i="${i}" style="--a:${x.hue[0]};--b:${x.hue[1]}" aria-label="${x.y}"></button>`).join('')}</div></div><button class="g solid big" id="open"></button></div>
   <p class="s2">${left>0?`${left===1?'day':'days'} to the 18 January exam`:'Nine papers, one more try'}</p>
   <div class="s3"><h2>Pick a paper</h2><p>Your best Grade A mock sets the height of each stack.</p></div>
@@ -59,7 +59,7 @@ function home(){
   root.querySelectorAll('.dot').forEach(d=>d.onclick=()=>{const x=list[+d.dataset.i];if(x!==cur)pick(x)});
   $('open').onclick=()=>setup(cur.y);
   const toAll=()=>scrollTo({top:track.offsetTop+track.offsetHeight-innerHeight,behavior:still?'auto':'smooth'});
-  if($('all'))$('all').onclick=toAll;$('chs').onclick=()=>learn();$('fst').onclick=()=>fastSol();
+  if($('all'))$('all').onclick=toAll;$('chs').onclick=()=>learn();$('fst').onclick=()=>fastSol();$('rvs').onclick=()=>revise();window.revPop?.();
   sts.forEach((b,i)=>{b.onclick=()=>setup(+b.dataset.y);b.onpointerenter=()=>scene?.hot(i);b.onpointerleave=b.onblur=()=>scene?.hot(-1);b.onfocus=()=>{scene?.hot(i);if(stage.dataset.p!=='3'&&b.matches(':focus-visible'))toAll()}});
   main.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const h=hist.find(x=>x.id===b.dataset.h);if(h)result(h)});
   if(live)$('resume').onclick=async()=>{try{P=await paper(live.y)}catch{return ask('The paper did not load. Check your connection and try again.',[['OK']])}A=live;run()};
