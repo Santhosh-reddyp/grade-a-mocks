@@ -38,7 +38,7 @@ const done1=(P,c,y,i,a)=>{const q=P[y].q[i],w=c.warn[y+'-'+i];return ref(y,i,q)+
 let GS=null;
 const getGs=()=>Promise.resolve(JSON.parse(PACK.data['gsrc.json']));
 const why=k=>{const g=GS?.[k];if(!g)return'';const a=(l,t)=>l.length?`<p class="srcs"><b>${t}</b> ${l.map(x=>`<a href="${esc(x[1])}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join('<span>, </span>')}</p>`:'';
-  return`<div class="wk w1"><h3>Explanation</h3><p>${esc(g[0])}</p>${a(g[1].filter(x=>x[2]),'Source to check:')}${a(g[1].filter(x=>!x[2]),'More on the topic:')}${g[1].length?'':'<p class="mut">I did not find a page I could trust for this one.</p>'}</div>`};
+  return`<div class="wk w1"><h3>Explanation</h3><p>${esc(g[0])}</p>${a(g[1].filter(x=>x[2]===1||x[2]===2),'Source to check:')}${a(g[1].filter(x=>!x[2]),'Official site:')}${a(g[1].filter(x=>x[2]===3),'No exact page found yet.')}${g[1].length?'':'<p class="mut">I did not find a page I could trust for this one.</p>'}</div>`};
 // General Awareness: fixed facts stay true, news belongs to the year of the paper
 const isNews=(y,i)=>{const k=y+'-'+i,c=CH.find(c=>k in c.qt);return !!c.ty[c.qt[k]][2]};
 const fixN=c=>c.ty.filter(t=>!t[2]).reduce((n,t)=>n+Object.values(t[1]).reduce((a,b)=>a+b,0),0);
