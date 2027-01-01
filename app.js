@@ -105,25 +105,44 @@ async function setupAll(){
   <li>Each subject has its own clock. When it reaches 00:00, that subject is submitted and the next one opens.</li>
   <li>You cannot go back to a submitted subject.</li>
   <li>Each correct answer is 1 mark. Each wrong answer loses 1/3 mark. Unanswered questions lose nothing.</li>
+  <li>The type name, its stars and how many times it was asked are above every question. The <b>Types checklist</b> button at the top ticks each type when you open it.</li>
   <li>Most puzzles here come with one question only, so there is extra time for them.</li>
   <li>If the page closes, your answers are kept in this browser and the clock stops until you resume.</li>
   <li>At the end you get the list of types you missed.</li></ol>
-  <label class="c"><input type="checkbox" id="ag"><span>I have read the instructions.</span></label><button class="p" id="go" disabled>Start the test</button>`);
+  <label class="c"><input type="checkbox" id="ag"><span>I have read the instructions.</span></label><div class="seg"><button class="p" id="go" disabled>Start the test</button><button id="ck0">Types checklist</button></div>`);$('ck0').onclick=()=>checklist(p);
   $('bk').onclick=home;$('ag').onchange=e=>$('go').disabled=!e.target.checked;
   $('go').onclick=()=>{const go=()=>{const m=main.querySelector('[name=mode]:checked').value,secs=p.secs.filter(x=>m==='T'||x.s===m).map(x=>({s:x.s,q:x.q,t:x.t}));
     P=p;A={id:'a'+Date.now().toString(36),y:'all',mode:m,at:Date.now(),secs,si:0,qi:0,left:secs[0].t,ans:{},st:{},tm:{},txt:['','','']};run()};
     if(store.get('live',null))ask('You have an unfinished test. Starting a new one deletes it.',[['Keep the old test'],['Start new',go,1]]);else go()};
 }
 
+/* how often a type was asked in the nine papers, as stars: once 1, 2 to 4 times 2, 5 to 9 times 3, 10 to 19 times 4, 20 or more 5 */
+const starN=f=>f>19?5:f>9?4:f>4?3:f>1?2:1;
+const stars=f=>{const n=starN(f);return`<span class="stars" role="img" aria-label="${n} of 5 stars">${'★'.repeat(n)}<i>${'★'.repeat(5-n)}</i></span>`};
+const times=f=>f===1?'Asked once':`Asked ${f} times`;
+const typeLine=q=>`<div class="tyl"><b>Type: ${esc(q.tn)}</b><span>${esc(q.cn)}</span><span>${stars(q.f)} ${times(q.f)} in 9 papers</span></div>`;
+/* checklist of every type: a type is ticked as soon as its question is opened in the test */
+const tk=q=>q.c+'|'+q.t,seen=()=>store.get('tyseen',{});
+function tickTypes(p,h){const s=seen();let n=0;for(const k in h.st)if(p.q[k]?.tn&&!s[tk(p.q[k])]){s[tk(p.q[k])]=1;n++}if(n)store.set('tyseen',s);ckBtn(p)}
+function ckBtn(p){const s=seen();$('ckb').textContent=`Types checklist (${p.q.filter(q=>s[tk(q)]).length}/${p.q.length})`}
+function checklist(p){const d=$('dlg'),s=seen(),live=!!A&&!exam.hidden&&A.y==='all',cur=live&&sec().q.includes(qid())?qid():-1,cnt=l=>l.filter(i=>s[tk(p.q[i])]).length,all=p.q.map((q,i)=>i);
+  d.innerHTML=`<div class="ckl"><div class="ckh"><h2 tabindex="-1">Types checklist</h2><button class="p" id="ckx">Close</button></div><p><b>${cnt(all)} of ${all.length} types opened.</b> A type is ticked by itself when you open its question in the test.${live?' The clock is still running. Press a type of this subject to go to its question.':''}</p>
+  <p class="mut">Stars show how often the type came in the nine papers: 5 stars 20 times or more, 4 stars 10 to 19, 3 stars 5 to 9, 2 stars 2 to 4, 1 star once.</p>
+  ${p.secs.map(x=>{const on=live&&sec().s===x.s,ch=[...new Set(x.q.map(i=>p.q[i].cn))];return`<details ${!live&&x===p.secs[0]||on?'open':''}><summary>${SHORT[x.s]}: ${cnt(x.q)} of ${x.q.length}</summary>${ch.map(c=>`<h3>${esc(c)}</h3><ul>${x.q.filter(i=>p.q[i].cn===c).sort((a,b)=>p.q[b].f-p.q[a].f).map(i=>{const q=p.q[i],y=s[tk(q)],go=on&&sec().q.includes(i),n=`<span>${esc(q.tn)}</span>`;return`<li class="${y?'y':''}${i===cur?' cu':''}"><span class="tkb" role="img" aria-label="${y?'Opened':'Not opened yet'}">${y?'✓':''}</span>${go?`<button class="lk" data-i="${i}">${n}</button>`:n}<span class="ckf">${stars(q.f)}<small>${q.f===1?'once':q.f+' times'}</small></span></li>`}).join('')}</ul>`).join('')}</details>`}).join('')}
+  ${live?'':'<p style="margin-top:14px"><button id="ckc">Clear all ticks</button></p>'}</div>`;
+  d.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{d.close();openQ(sec().q.indexOf(+b.dataset.i))});
+  $('ckx').onclick=()=>d.close();if($('ckc'))$('ckc').onclick=()=>{store.del('tyseen');d.close();ckBtn(p);checklist(p)};
+  if(!d.open)d.showModal();d.scrollTop=0;d.querySelector('h2').focus();d.querySelector('.cu')?.scrollIntoView({block:'center'})}
+
 /* ---------- exam ---------- */
 function ask(t,bs){const d=$('dlg');d.innerHTML=`<p>${t}</p><div>${bs.map((b,i)=>`<button data-i="${i}" class="${b[2]?'p':''}">${b[0]}</button>`).join('')}</div>`;d.querySelectorAll('button').forEach(b=>b.onclick=()=>{d.close();bs[+b.dataset.i][1]?.()});if(!d.open)d.showModal()}
 const sec=()=>A.secs[A.si],qid=()=>sec().q[A.qi];
 const save=()=>store.set('live',A);
-function run(){main.hidden=true;exam.hidden=false;$('ttl').textContent=`${nameOf(A.y)}: ${MODE[A.mode]||SHORT[A.mode]}`;last=performance.now();clearInterval(tick);tick=setInterval(step,250);openQ(A.qi);clock()}
+function run(){main.hidden=true;exam.hidden=false;$('ttl').textContent=`${nameOf(A.y)}: ${MODE[A.mode]||SHORT[A.mode]}`;$('ckb').hidden=A.y!=='all';$('ckb').onclick=()=>checklist(P);last=performance.now();clearInterval(tick);tick=setInterval(step,250);openQ(A.qi);clock()}
 let sv=0;
 function step(){const n=performance.now(),d=(n-last)/1000;last=n;A.left-=d;if(sec().s!=='DE')A.tm[qid()]=(A.tm[qid()]||0)+d;clock();if(A.left<=0){if($('dlg').open)$('dlg').close();next(true)}else if(n-sv>1000){sv=n;save()}}
 function clock(){$('tm').textContent='Time left '+fmt(A.left);$('tm').classList.toggle('low',A.left<=120)}
-function openQ(i){A.qi=i;const k=sec().s==='DE'?'d'+i:qid();if(!A.st[k])A.st[k]=1;save();draw()}
+function openQ(i){A.qi=i;const k=sec().s==='DE'?'d'+i:qid();if(!A.st[k])A.st[k]=1;save();if(A.y==='all')tickTypes(P,A);draw()}
 function cls(k){const s=A.st[k]||0,a=A.ans[k]!=null||(String(k)[0]==='d'&&A.txt[+String(k)[1]].trim());return s===2?(a?'mk ma':'mk'):a?'an':s?'na':''}
 function side(){const S=sec(),ks=S.q.map(i=>S.s==='DE'?'d'+i:i),c={an:0,na:0,mk:0,'mk ma':0,'':0};ks.forEach(k=>c[cls(k)]++);
   $('side').innerHTML=`<div class="leg">${[['an','Answered'],['na','Not answered'],['','Not visited'],['mk','Marked for review'],['mk ma','Answered and marked for review']].map(([k,t])=>`<span class="b ${k}">${c[k]}</span><span>${t}</span>`).join('')}</div><p><b>${SHORT[S.s]}</b></p><div id="pal">${ks.map((k,i)=>`<button class="b ${cls(k)} ${i===A.qi?'cur':''}" data-i="${i}" aria-label="Question ${i+1}">${i+1}</button>`).join('')}</div><p style="margin-top:16px"><button class="p" id="sub" style="width:100%">Submit section</button></p>`;
@@ -139,7 +158,7 @@ function draw(){const S=sec(),n=S.q.length;
     const x=$('tx');x.value=A.txt[i];const w=()=>$('wc').textContent=words(x.value)+' words';w();x.oninput=()=>{A.txt[i]=x.value;w()};
   }else{const q=P.q[qid()],g=q.g>=0?P.groups[q.g]:null;
     $('qh').innerHTML=`<span>Question ${A.qi+1}</span><span>Q${q.o} in the PDF. Marks: +1, −1/3</span>`;qb.className=g?'two':'';
-    qb.innerHTML=(g?`<div>${bl(g)}</div>`:'')+`<div>${bl(q.q)}${opts(q,A.ans[qid()])}</div>`;
+    qb.innerHTML=(g?`<div>${bl(g)}</div>`:'')+`<div>${q.tn?typeLine(q):''}${bl(q.q)}${opts(q,A.ans[qid()])}</div>`;
     qb.querySelectorAll('input').forEach(r=>r.onchange=()=>{A.ans[qid()]=+r.value;save();side()});
   }
   qb.scrollTop=0;
@@ -179,7 +198,7 @@ async function result(h){
   const list=()=>{const s=h.secs.find(x=>x.s===$('fs').value),f=$('ff').value;let q=s.q.map((i,n)=>[i,n]);
     if(f==='w')q=q.filter(([i])=>h.ans[i]!=null&&h.ans[i]!==p.q[i].k);if(f==='b')q=q.filter(([i])=>h.ans[i]==null);if(f==='m')q=q.filter(([i])=>h.st[i]===2);if(f==='s')q=q.sort((a,b)=>(h.tm[b[0]]||0)-(h.tm[a[0]]||0)).slice(0,10);
     let g=-9;$('rl').innerHTML=q.map(([i,n])=>{const x=p.q[i],a=h.ans[i],d=x.g>=0&&x.g!==g?`<details ${f==='all'?'open':''}><summary>Directions and passage</summary>${bl(p.groups[x.g])}</details>`:'';g=x.g;
-      return `<div class="rv">${d}<p class="tag">Question ${n+1} <span class="mut">(Q${x.o} in the PDF, ${fmt(h.tm[i]||0)} spent)</span>${x.tn?`<span class="qt">Type: ${esc(x.tn)}</span>`:''}</p>${bl(x.q)}${opts(x,a,1)}<p style="margin-top:8px"><b>Answer: ${L[x.k]}.</b> ${a==null?'You left it blank.':a===x.k?'You got it right.':`You chose ${L[a]}.`}</p>${x.n?`<p class="mut">${esc(x.n)}</p>`:''}</div>`}).join('')||'<p>No questions here.</p>'};
+      return `<div class="rv">${d}<p class="tag">Question ${n+1} <span class="mut">(Q${x.o} in the PDF, ${fmt(h.tm[i]||0)} spent)</span></p>${x.tn?typeLine(x):''}${bl(x.q)}${opts(x,a,1)}<p style="margin-top:8px"><b>Answer: ${L[x.k]}.</b> ${a==null?'You left it blank.':a===x.k?'You got it right.':`You chose ${L[a]}.`}</p>${x.n?`<p class="mut">${esc(x.n)}</p>`:''}</div>`}).join('')||'<p>No questions here.</p>'};
   $('fs').onchange=$('ff').onchange=list;list();
 }
 unlock();

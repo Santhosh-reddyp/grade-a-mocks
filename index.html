@@ -81,9 +81,21 @@ fieldset{border:1px solid var(--rule);border-radius:4px;margin:12px 0;padding:10
 @media(max-width:760px){.hd>div{display:block;padding:0 16px 8px}#main .hd #hm{min-height:50px}.hd nav{gap:0 20px}#main .hd nav button{min-height:44px;font-size:15px}#main .wrap{padding:22px 16px 60px}.lead{padding-top:10px}.pp li{grid-template-columns:64px minmax(0,1fr) 92px;gap:4px 12px}.pp .mb{display:none}.pp .sc{grid-column:2;grid-row:2;text-align:left}.pp .sc:empty{display:none}.pp li button{grid-column:3;grid-row:1/span 2}}
 </style>
 
+<style>
+.tyl{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;padding:9px 12px;margin:0 0 14px;background:#eef2f6;border-radius:6px;font-size:14.5px;line-height:1.45}.tyl b{flex:1 1 100%;font-size:16px}.tyl>span:first-of-type{color:#56616d}
+.stars{color:#a85f00;letter-spacing:1px;white-space:nowrap}.stars i{color:#c3cad1;font-style:normal}
+#ckb[hidden]{display:none}#dlg:has(.ckl){width:min(760px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 32px);overflow:auto;padding-top:0}
+#dlg .ckl{display:block;margin:0}#dlg .ckl p{max-width:none}#dlg .ckh{position:sticky;top:0;z-index:1;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0 10px;margin:0;flex-wrap:nowrap}.ckl .ckh h2{margin:0;outline:0}
+.ckl details{border-top:1px solid var(--rule)}.ckl summary{cursor:pointer;font-weight:bold;padding:12px 0;font-size:17px}.ckl h3{margin:12px 0 2px;font-size:15px;color:#56616d}
+.ckl ul{list-style:none;margin:0;padding:0}.ckl li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:44px;padding:4px 6px 4px 0;border-bottom:1px solid #e6eaee}.ckl li.cu{background:#eef2f6}
+.tkb{width:24px;height:24px;border:2px solid #8d99a5;border-radius:5px;display:grid;place-items:center;font-weight:bold;line-height:1;color:#fff}.ckl .y .tkb{background:#2f8a3c;border-color:#2f8a3c}
+.ckl .lk{min-height:40px;padding:4px 0;border:0;background:none;text-align:left;text-decoration:underline;text-underline-offset:3px}.ckf{text-align:right}.ckf small{display:block;color:#56616d;font-size:13px}
+.cut td:first-child{white-space:nowrap}.cut tr.e td{border-top-style:dotted}
+#top .tm{display:inline-block;white-space:nowrap}.cut a{color:var(--blue)}@media(max-width:560px){#top{padding:6px 12px}#top>span{display:flex;gap:6px;width:100%;align-items:center}#top button{padding:6px 9px;font-size:14px;white-space:nowrap}#top .tm{margin-left:auto;padding:4px 8px;font-size:14px}}
+</style>
 <div id="main"></div>
 <div id="exam" hidden>
-<div id="top"><b id="ttl"></b><span><button id="full">Full screen</button> <span class="tm" id="tm" role="timer"></span></span></div>
+<div id="top"><b id="ttl"></b><span><button id="ckb" hidden>Types checklist</button> <button id="full">Full screen</button> <span class="tm" id="tm" role="timer"></span></span></div>
 <div id="tabs"></div>
 <div id="mid"><div id="qa"><div id="qh"></div><div id="qb"></div></div><div id="side"></div></div>
 <div id="bot"></div></div>
