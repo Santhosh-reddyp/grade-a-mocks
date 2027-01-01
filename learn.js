@@ -1,7 +1,7 @@
 "use strict";
 /* Chapter-wise past questions. Uses bl, opts, esc, store, paper and show from app.js. */
 (()=>{
-const SUBJ=['QA','RE','EN','GA'],FSUB=['QA','RE','EN'],YRS=[2017,2018,2019,2021,2022,2023,2024,2025,2026],HELD=[2024,2025,2026];
+const SUBJ=['QA','RE','EN','GA'],FSUB=['QA','RE','EN','GA'],YRS=[2017,2018,2019,2021,2022,2023,2024,2025,2026],HELD=[2024,2025,2026];
 let CH=null,sub=store.get('lsub','QA');
 const prac=()=>store.get('prac',{}),held=()=>!store.get('hide3',false);
 const yrs=()=>held()?YRS:YRS.filter(y=>!HELD.includes(y));
@@ -20,7 +20,7 @@ function draw(){
   <div class="seg" role="group" aria-label="Subject">${SUBJ.map(s=>`<button data-s="${s}" aria-pressed="${s===sub}">${SHORT[s]}</button>`).join('')}</div>${heldBox()}
   <div class="scroll"><table class="ct"><thead><tr><th>Chapter</th>${YRS.map(y=>`<th class="n y">${y}</th>`).join('')}<th class="n">Total</th><th>Practised</th></tr></thead><tbody>${list.map(c=>{
     let n=0,d=0,r=0;for(const y of yrs())for(const i of left(c,y)){n++;const a=p[y+'-'+i];if(a!=null&&a[0]!=null){d++;if(a[1])r++}}
-    return`<tr><td><button class="lk" data-c="${c.id}">${esc(c.t)}</button><span class="ex">${c.s==='GA'?`${fixN(c)} fixed facts, ${c.n-fixN(c)} news`:full(c)===c.n?`All ${c.n} explained`:`${full(c)} of ${c.n} explained so far`}</span></td>${YRS.map(y=>{const k=(c.items[y]||[]).length;return`<td class="n y" style="background:rgba(28,90,148,${k?(.06+.34*k/max).toFixed(2):0})">${k||''}</td>`}).join('')}<td class="n"><b>${c.n}</b></td><td>${d?`${d} of ${n}, ${r} right`:n?`0 of ${n}`:'Hidden years only'}</td></tr>`}).join('')}</tbody></table></div></div>`);
+    return`<tr><td><button class="lk" data-c="${c.id}">${esc(c.t)}</button><span class="ex">${c.s==='GA'?`${fixN(c)} fixed facts, ${c.n-fixN(c)} news`:full(c)===c.n?`All ${c.n} explained`:`${full(c)} of ${c.n} explained so far`}</span></td>${YRS.map(y=>{const k=(c.items[y]||[]).length;return`<td class="n y" style="background:rgba(12,84,67,${k?(.06+.34*k/max).toFixed(2):0})">${k||''}</td>`}).join('')}<td class="n"><b>${c.n}</b></td><td>${d?`${d} of ${n}, ${r} right`:n?`0 of ${n}`:'Hidden years only'}</td></tr>`}).join('')}</tbody></table></div></div>`);
   $('bk').onclick=home;
   main.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{sub=b.dataset.s;store.set('lsub',sub);draw();main.querySelector(`[data-s="${sub}"]`).focus()});
   $('held').onchange=e=>{store.set('hide3',e.target.checked);const y=scrollY;draw();scrollTo(0,y);$('held').focus()};
@@ -33,7 +33,12 @@ const ask1=(P,y,i,pick)=>{const q=P[y].q[i];return ref(y,i,q)+bl(q.q)+`<div clas
 const li=a=>`<ol>${a.map(x=>`<li>${x}</li>`).join('')}</ol>`;
 const work1=s=>!s?'':`<div class="wk w1"><h3>Working</h3>${s.length>1?`<details open><summary>First steps for the whole set</summary>${li(s[0])}</details>`:''}${li(s[s.length-1])}</div>`;
 const full=c=>c.solved.reduce((n,s)=>n+s.q.length,0)+Object.keys(c.sol).length;
-const done1=(P,c,y,i,a)=>{const q=P[y].q[i],w=c.warn[y+'-'+i];return ref(y,i,q)+bl(q.q)+`<div class="ops">${opts(q,a,1)}</div><p class="res" tabindex="-1"><b>${a==null?`The answer is ${L[q.k]}.`:a===q.k?'Right.':`Wrong. The answer is ${L[q.k]}.`}</b></p>${isNews(y,i)?`<p class="mut">This was news or a limit in ${y}. Check the latest one before you learn it.</p>`:''}${work1(c.sol[y+'-'+i])}${w?`<p class="mut">${w}</p>`:q.n?`<p class="mut">${esc(q.n)}</p>`:''}`};
+const done1=(P,c,y,i,a)=>{const q=P[y].q[i],w=c.warn[y+'-'+i];return ref(y,i,q)+bl(q.q)+`<div class="ops">${opts(q,a,1)}</div><p class="res" tabindex="-1"><b>${a==null?`The answer is ${L[q.k]}.`:a===q.k?'Right.':`Wrong. The answer is ${L[q.k]}.`}</b></p>${isNews(y,i)?`<p class="mut">This was news or a limit in ${y}. Check the latest one before you learn it.</p>`:''}${c.s==='GA'?why(y+'-'+i):work1(c.sol[y+'-'+i])}${w?`<p class="mut">${w}</p>`:q.n?`<p class="mut">${esc(q.n)}</p>`:''}`};
+// General Awareness: a short explanation and pages to check it on
+let GS=null;
+const getGs=()=>Promise.resolve(JSON.parse(PACK.data['gsrc.json']));
+const why=k=>{const g=GS?.[k];if(!g)return'';const a=(l,t)=>l.length?`<p class="srcs"><b>${t}</b> ${l.map(x=>`<a href="${esc(x[1])}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join('<span>, </span>')}</p>`:'';
+  return`<div class="wk w1"><h3>Explanation</h3><p>${esc(g[0])}</p>${a(g[1].filter(x=>x[2]),'Source to check:')}${a(g[1].filter(x=>!x[2]),'More on the topic:')}${g[1].length?'':'<p class="mut">I did not find a page I could trust for this one.</p>'}</div>`};
 // General Awareness: fixed facts stay true, news belongs to the year of the paper
 const isNews=(y,i)=>{const k=y+'-'+i,c=CH.find(c=>k in c.qt);return !!c.ty[c.qt[k]][2]};
 const fixN=c=>c.ty.filter(t=>!t[2]).reduce((n,t)=>n+Object.values(t[1]).reduce((a,b)=>a+b,0),0);
@@ -42,7 +47,7 @@ const chosen=box=>{const b=box.querySelector('.po[aria-pressed=true]');return b?
 const choose=b=>{const on=b.getAttribute('aria-pressed')==='true';b.parentNode.querySelectorAll('.po').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed',String(!on))};
 async function chapter(c,back){
   show('learn','<p>Loading the chapter…</p>');
-  const P={};try{await Promise.all(yrs().filter(y=>c.items[y]).map(async y=>P[y]=await paper(y)))}catch{return fail()}
+  const P={};try{if(c.s==='GA')GS||=await getGs();await Promise.all(yrs().filter(y=>c.items[y]).map(async y=>P[y]=await paper(y)))}catch{return fail()}
   const ga=c.s==='GA',hf=ga&&yrs().some(y=>left(c,y).some(i=>!isNews(y,i))),lf=y=>left(c,y).filter(i=>!hf||!fixO()||!isNews(y,i)),ys=yrs().filter(y=>lf(y).length).reverse();
   let cur=0; // 0 = every year
   const order=CH.filter(x=>x.s===c.s).sort((a,b)=>b.n-a.n),nx=order[order.indexOf(c)+1],all=ys.reduce((n,y)=>n+lf(y).length,0);
@@ -78,7 +83,7 @@ async function fast(){
 function fdraw(){
   const list=CH.filter(c=>c.s===fsub).sort((a,b)=>b.n-a.n);
   show('fast',`<div class="lr"><button id="bk">Back to papers</button><h1>Fast solutions</h1>
-  <p>One real question for every type asked in the nine papers. Try it first. Then open the fast solution: how to spot the type, the slow way to avoid, and the quick way step by step. General Awareness is not here, because it has no shortcut: you know the fact or you do not. Its questions are in Chapters.</p>
+  <p>One real question for every type asked in the nine papers. Try it first. Then open the fast solution: how to spot the type, the slow way to avoid, and the quick way step by step. General Awareness has no shortcut, so there you get an explanation and a source.</p>
   <div class="seg" role="group" aria-label="Subject">${FSUB.map(s=>`<button data-s="${s}" aria-pressed="${s===fsub}">${SHORT[s]}</button>`).join('')}</div>
   <div class="scroll"><table class="ct"><thead><tr><th>Chapter</th><th class="n">Types</th><th class="n">Questions</th></tr></thead><tbody>${list.map(c=>`<tr><td><button class="lk" data-c="${c.id}">${esc(c.t)}</button><span class="tl">${c.ty.map(t=>esc(t[0])).join('; ')}</span></td><td class="n"><b>${c.ty.length}</b></td><td class="n">${c.n}</td></tr>`).join('')}</tbody></table></div></div>`);
   $('bk').onclick=home;
@@ -87,16 +92,16 @@ function fdraw(){
 async function fchap(c,at,back){
   show('fast','<p>Loading the chapter…</p>');
   const F=FX.find(f=>f.id===c.id).ty,P={};
-  try{await Promise.all([...new Set(F.map(f=>f.q[0]))].map(async y=>P[y]=await paper(y)))}catch{return fail()}
+  try{if(c.s==='GA')GS||=await getGs();await Promise.all([...new Set(F.map(f=>f.q[0]))].map(async y=>P[y]=await paper(y)))}catch{return fail()}
   const order=CH.filter(x=>x.s===c.s).sort((a,b)=>b.n-a.n),nx=order[order.indexOf(c)+1],seen=new Set();
   const dirs=(y,i)=>{const g=P[y].q[i].g;if(g<0)return'';const k=y+'-'+g,h=bl(P[y].groups[g]),open=!seen.has(k)&&h.replace(/<[^>]+>/g,'').length<1900;seen.add(k);return`<details ${open?'open':''}><summary>${c.id==='rc'?'Passage':'Directions'}${open?'':' (press to open)'}</summary>${h}</details>`};
-  const ask=(n,pick)=>{const[y,i]=F[n].q;return dirs(y,i)+`<div class="tq">${ask1(P,y,i,pick).replace('Show answer</button>','Show fast solution</button>')}</div>`};
+  const ask=(n,pick)=>{const[y,i]=F[n].q;return dirs(y,i)+`<div class="tq">${ask1(P,y,i,pick).replace('Show answer</button>',c.s==='GA'?'Show answer and source</button>':'Show fast solution</button>')}</div>`};
   const more=f=>{const g={};f.o.forEach(([y,o])=>(g[y]||=[]).push(o));return Object.keys(g).map(y=>`${y}: Q${g[y].join(', Q')}`).join('. ')};
   const sol=f=>`<h3>Slow way (skip this)</h3><p>${esc(f.n)}</p><h3>Fast way, step by step</h3>${li(f.st.map(esc))}<h3>Remember for this type</h3><p>${esc(f.r)}</p>`;
-  show('fast',`<div class="lr"><button id="bk">Back to all chapters</button><h1>${esc(c.t)}</h1><p>${c.ty.length} ${c.ty.length===1?'type':'types'}, one question each. Choose an option, then press Show fast solution.</p>
+  show('fast',`<div class="lr"><button id="bk">Back to all chapters</button><h1>${esc(c.t)}</h1><p>${c.ty.length} ${c.ty.length===1?'type':'types'}, one question each. Choose an option, then press ${c.s==='GA'?'Show answer and source':'Show fast solution'}.</p>
   ${c.ty.map((t,n)=>{const f=F[n],y=f.q[0],k=Object.values(t[1]).reduce((a,b)=>a+b,0),m=more(f);
-    return`<section class="ft" id="ft${n}"><h2>Type ${n+1}: ${esc(t[0])}</h2><p class="mut">Asked ${k} ${k===1?'time':'times'}: ${Object.keys(t[1]).join(', ')}</p><p><b>How to spot it:</b> ${esc(f.s)}</p>
-    <article class="sv"><div class="fq" data-n="${n}">${HELD.includes(y)&&!held()?`<p>This type came only in the papers you chose to hide. The example is from the ${y} paper, planned for ${WAIT[y]}.</p><button class="p fo">Show it anyway</button>`:ask(n,null)}</div><div class="wk" id="fw${n}"><p class="mut">The fast solution opens here.</p></div></article>${m?`<p class="mut">More of this type in the papers: ${m}</p>`:''}</section>`}).join('')}
+    return`<section class="ft" id="ft${n}"><h2>Type ${n+1}: ${esc(t[0])}</h2><p class="mut">Asked ${k} ${k===1?'time':'times'}: ${Object.keys(t[1]).join(', ')}</p>${f.s?`<p><b>How to spot it:</b> ${esc(f.s)}</p>`:''}
+    <article class="sv"><div class="fq" data-n="${n}">${HELD.includes(y)&&!held()?`<p>This type came only in the papers you chose to hide. The example is from the ${y} paper, planned for ${WAIT[y]}.</p><button class="p fo">Show it anyway</button>`:ask(n,null)}</div><div class="wk" id="fw${n}"><p class="mut">${c.s==='GA'?'The explanation and source open here.':'The fast solution opens here.'}</p></div></article>${m?`<p class="mut">More of this type in the papers: ${m}</p>`:''}</section>`}).join('')}
   <p class="seg">${nx?`<button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button>`:''}</p></div>`);
   $('bk').onclick=back||fdraw;if(back)$('bk').textContent='Back';if($('nx2'))$('nx2').onclick=()=>fchap(nx);if(at!=null)$('ft'+at).scrollIntoView();
   main.querySelectorAll('.fq').forEach(b=>b.onclick=e=>{const n=+b.dataset.n,o=e.target.closest('.po');if(o)return choose(o);
@@ -104,7 +109,7 @@ async function fchap(c,at,back){
     if(!e.target.closest('.sa'))return;
     const t=b.querySelector('.tq'),[y,i]=F[n].q,a=chosen(t),q=P[y].q[i],w=$('fw'+n);
     t.innerHTML=ref(y,i,q)+bl(q.q)+`<div class="ops">${opts(q,a,1)}</div><p class="res" tabindex="-1"><b>${a==null?`The answer is ${L[q.k]}.`:a===q.k?'Right.':`Wrong. The answer is ${L[q.k]}.`}</b></p>`;
-    w.innerHTML=sol(F[n]);t.querySelector('.res').focus({preventScroll:true})});
+    w.innerHTML=c.s==='GA'?why(y+'-'+i).replace(/^<div[^>]*>|<\/div>$/g,''):sol(F[n]);t.querySelector('.res').focus({preventScroll:true})});
 }
 const getCh=()=>Promise.resolve(JSON.parse(PACK.data['chapters.json'])),getFx=()=>Promise.resolve(JSON.parse(PACK.data['fast.json']));
 /* Revision: a timetable from 1 January to the day before the exam, with quick cards and a daily popup. */
@@ -193,6 +198,7 @@ async function syllabus(){show('syl','<p>Loading…</p>');try{CH||=await getCh()
   main.querySelectorAll('[data-k]').forEach(b=>b.onchange=()=>{const d=done();if(b.checked)d[b.dataset.k]=1;else delete d[b.dataset.k];store.set('sylx',d);say()});
   main.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const y=scrollY;chapter(CH.find(c=>c.id===b.dataset.c),async()=>{await syllabus();scrollTo(0,y)})})}
 window.openType=async(id,t,back)=>{try{CH||=await getCh();FX||=await getFx()}catch{return fail()}fchap(CH.find(c=>c.id===id),t,back)};
+window.openDay=async d=>{show('rev','<p>Loading…</p>');try{await loadR()}catch{return fail()}rday(d)};
 window.learn=index;window.fastSol=fast;window.syllabus=syllabus;window.revise=revise;window.revPop=revPop;
 if(main.dataset.v==='home')revPop();
 })();

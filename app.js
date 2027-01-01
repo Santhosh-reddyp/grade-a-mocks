@@ -30,51 +30,36 @@ const words=t=>(t.trim().match(/\S+/g)||[]).length;
 function saveHist(h){hist=[h,...hist.filter(x=>x.id!==h.id)];store.set('hist',hist);if(col)col.doc(h.id).set(h).catch(()=>{})}
 
 /* ---------- home ---------- */
-let scene=null;
-function show(v,h){scene?.stop();scene=null;exam.hidden=true;main.hidden=false;main.dataset.v=v;main.innerHTML=v==='home'?h:`<div class="wrap">${h}</div>`;scrollTo(0,0)}
-// [bright, deep] for each paper
-const HUE={2026:['#e8203f','#6d0620'],2025:['#ff8f1c','#a33a02'],2024:['#8a4bff','#33107f'],2023:['#0fb5a6','#035049'],2022:['#2f7bff','#0a2c8f'],2021:['#f0359a','#7c0a4d'],2019:['#22b362','#07502a'],2018:['#ff5f4a','#93200f'],2017:['#4b5bff','#1a1f86']};
+const NAV=[['chs','Chapters','learn',()=>learn()],['fst','Fast solutions','fast',()=>fastSol()],['rvs','Revision','rev',()=>revise()],['syb','Syllabus','syl',()=>syllabus()],['tst','All types test','',()=>setupAll()]];
+function show(v,h){exam.hidden=true;main.hidden=false;main.dataset.v=v;
+  main.innerHTML=(v==='lock'?'':`<header class="hd"><div><button id="hm">RBI Grade A Prep</button><nav aria-label="Sections">${NAV.map(n=>`<button id="${n[0]}"${n[2]===v?' aria-current="page"':''}>${n[1]}</button>`).join('')}</nav></div></header>`)+`<div class="wrap">${h}</div>`;
+  if(v!=='lock'){$('hm').onclick=home;NAV.forEach(n=>$(n[0]).onclick=n[3])}scrollTo(0,0)}
 // planned sittings before the 18 January 2027 exam
 const PLAN={2026:[2027,0,2],2025:[2027,0,7],2024:[2027,0,12]},EXAM=new Date(2027,0,18);
 const dm=d=>d.toLocaleDateString('en-IN',{day:'numeric',month:'long'});
 function home(){
   const live=store.get('live',null),now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate()),left=Math.round((EXAM-today)/864e5);
   const list=YEARS.map(y=>{const h=hist.filter(x=>x.y===y),f=h.filter(x=>x.mode==='A'),best=f.length?Math.max(...f.map(x=>x.net)):null,max=f[0]?.max||150;
-    return{y,n:h.length,best,max,pct:best>0?best/max:0,plan:PLAN[y]&&new Date(...PLAN[y]),hue:HUE[y]}});
-  const nx=list.filter(x=>x.plan&&!x.n&&today<EXAM).sort((a,b)=>a.plan-b.plan)[0];
-  const say=x=>x.best!==null?`Best ${num(x.best)} of ${x.max}`:x.n?'No full mock yet':x.plan&&today<EXAM?`Planned for ${dm(x.plan)}`:'Not taken yet';
-  let cur=nx||list[0];
-  show('home',`<div class="home"><div class="track"><div class="stage"><canvas id="cv" aria-hidden="true"></canvas>
-  <div class="top"><span class="tag2">${left>0?`18 Jan, ${left} ${left===1?'day':'days'} left`:'Nine past papers'}</span><span class="tb"><button class="g solid" id="chs">Chapters</button><button class="g solid" id="fst">Fast solutions</button><button class="g solid" id="rvs">Revision</button><button class="g solid" id="syb">Syllabus</button><button class="g solid" id="tst">All types test</button>${live?`<button class="g solid" id="resume">Resume ${live.y==='all'?'All types test':esc(live.y)}, ${fmt(live.left)} left</button>`:'<button class="g" id="all">All papers</button>'}</span></div>
-  <h1 class="hero"><span>RBI</span> <em>Grade A</em> <span>Prep</span></h1>
-  <div class="s1"><div><p class="nm" id="nm"></p><div class="dots" role="group" aria-label="Choose a paper">${list.map((x,i)=>`<button class="dot" data-i="${i}" style="--a:${x.hue[0]};--b:${x.hue[1]}" aria-label="${x.y}">${x.y}</button>`).join('')}</div></div><button class="g solid big" id="open"></button></div>
-  <p class="s2">${left>0?`${left===1?'day':'days'} to the 18 January exam`:'Nine papers, one more try'}</p>
-  <div class="s3"><h2>Pick a paper</h2><p>Your best Grade A mock sets the height of each stack.</p></div>
-  <div class="stacks">${list.map(x=>`<button class="st" data-y="${x.y}"><b>${x.y}</b><span>${say(x)}</span></button>`).join('')}</div>
-  <p class="cue">Scroll</p></div></div>
-  ${hist.length?`<section class="band tries"><h2>Your attempts</h2><ul>${hist.slice(0,40).map(h=>{const c=HUE[h.y]||HUE[2017],w=Math.max(0,Math.min(100,100*h.net/h.max));return`<li><i style="background:${c[1]}">${h.y==='all'?'Types':esc(h.y)}</i><span class="tn"><b>${esc(MODE[h.mode]||(SHORT[h.mode]||'')+' only')}</b>${esc(new Date(h.at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}))}</span><span class="bar"><s style="width:${w}%"></s></span><strong>${num(h.net)}<small> / ${esc(h.max)}</small></strong><button class="g ink" data-h="${esc(h.id)}">Review</button></li>`}).join('')}</ul></section>`:''}
-  <footer class="band"><p>The questions are the recollected RBI Grade B Phase 1 ones from EduTap’s papers, sat in the RBI Grade A pattern. This is a personal practice site, not an RBI or EduTap website. RBI has not published the exact screen, so the test follows the usual bank-exam layout.</p></footer></div>`);
-  const root=main.querySelector('.home'),track=root.querySelector('.track'),stage=root.querySelector('.stage'),sts=[...root.querySelectorAll('.st')],still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const pick=(x,first)=>{cur=x;root.style.setProperty('--a',x.hue[0]);root.style.setProperty('--b',x.hue[1]);$('nm').innerHTML=`<b>${x.y}</b> ${say(x)}`;$('open').textContent=`Open ${x.y}`;root.querySelectorAll('.dot').forEach((d,i)=>d.setAttribute('aria-pressed',list[i]===x));if(!first)scene?.pick(x)};
-  pick(cur,true);
-  root.querySelectorAll('.dot').forEach(d=>d.onclick=()=>{const x=list[+d.dataset.i];if(x!==cur)pick(x)});
-  $('open').onclick=()=>setup(cur.y);
-  const toAll=()=>scrollTo({top:track.offsetTop+track.offsetHeight-innerHeight,behavior:still?'auto':'smooth'});
-  if($('all'))$('all').onclick=toAll;$('chs').onclick=()=>learn();$('fst').onclick=()=>fastSol();$('rvs').onclick=()=>revise();$('syb').onclick=()=>syllabus();$('tst').onclick=setupAll;window.revPop?.();
-  sts.forEach((b,i)=>{b.onclick=()=>setup(+b.dataset.y);b.onpointerenter=()=>scene?.hot(i);b.onpointerleave=b.onblur=()=>scene?.hot(-1);b.onfocus=()=>{scene?.hot(i);if(stage.dataset.p!=='3'&&b.matches(':focus-visible'))toAll()}});
+    return{y,n:h.length,best,max,plan:PLAN[y]&&new Date(...PLAN[y])}});
+  const nx=list.filter(x=>x.plan&&!x.n&&today<EXAM).sort((a,b)=>a.plan-b.plan)[0],cur=nx||list[0];
+  const when=x=>+x.plan===+today?'Planned for today':x.plan<today?`Was planned for ${dm(x.plan)}`:`Planned for ${dm(x.plan)}`;
+  const say=x=>x.n?`Taken ${x.n} ${x.n===1?'time':'times'}`:x.plan&&today<EXAM?`<span class="pl">${when(x)}</span>`:'Not taken yet';
+  const day=d=>{const t=new Date(2027,0,d),m=list.find(x=>x.plan&&+x.plan===+t),k=d===18?'ex18':+t===+today?'now':t<today?'past':'';
+    return`<button data-day="${d}" class="${k}" aria-label="${t.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}${+t===+today?', today':''}${m?`, ${m.y} mock`:''}${d===18?', exam':''}"><small>${t.toLocaleDateString('en-IN',{weekday:'short'})}</small><b>${d}</b>${d===18?'<span>Exam</span>':m?`<span>${m.y} mock</span>`:''}</button>`};
+  const mb=(a,m)=>`<span class="mb"><i style="width:${Math.max(0,Math.min(100,100*a/m))}%"></i></span>`;
+  show('home',`<section class="lead"><div><h1>${left>1?`${left} days to your RBI Grade A exam`:left===1?'Your RBI Grade A exam is tomorrow':left===0?'Your RBI Grade A exam is today':'RBI Grade A past papers'}</h1><p>${left>=0?'Monday, 18 January 2027':'Nine papers, 2017 to 2026'}</p></div>
+  <div class="nxt">${live?`<p>${esc(nameOf(live.y))}, ${fmt(live.left)} left in this section</p><button class="p big" id="resume">Resume test</button>`:`<p>${nx?`${cur.y} mock. ${when(cur)}`:'Newest paper'}</p><button class="p big" id="open">Open ${cur.y} paper</button>`}</div></section>
+  ${left>=0?`<div class="cal" role="group" aria-label="January, day by day">${Array.from({length:18},(_,i)=>day(i+1)).join('')}</div><p class="mut" style="margin-top:10px">Press a day to see its revision.</p>`:''}
+  <section class="hsec"><h2>Papers</h2><p>Take a full mock or one subject at a time.</p><ul class="pp">${list.map(x=>`<li><span class="yr">${x.y}</span><span class="say">${say(x)}</span>${x.best!==null?mb(x.best,x.max):'<span></span>'}<span class="sc">${x.best!==null?`Best <b>${num(x.best)}</b> / ${x.max}`:''}</span><button data-y="${x.y}" aria-label="Open ${x.y} paper">Open</button></li>`).join('')}</ul></section>
+  ${hist.length?`<section class="hsec tries"><h2>Your attempts</h2><p>Newest first.</p><ul class="pp">${hist.slice(0,40).map(h=>`<li><span class="yr">${h.y==='all'?'Types':esc(h.y)}</span><span class="say">${esc(MODE[h.mode]||(SHORT[h.mode]||'')+' only')}<small>${esc(new Date(h.at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}))}</small></span>${mb(h.net,h.max)}<span class="sc"><b>${num(h.net)}</b> / ${esc(h.max)}</span><button data-h="${esc(h.id)}">Review</button></li>`).join('')}</ul></section>`:''}
+  <footer class="ftr"><p>The questions are the recollected RBI Grade B Phase 1 ones from EduTap’s papers, sat in the RBI Grade A pattern. This is a personal practice site, not an RBI or EduTap website. RBI has not published the exact screen, so the test follows the usual bank-exam layout.</p></footer>`);
+  main.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>setup(+b.dataset.y));
+  main.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>+b.dataset.day===18?syllabus():openDay(+b.dataset.day));
   main.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const h=hist.find(x=>x.id===b.dataset.h);if(h)result(h)});
   if(live)$('resume').onclick=async()=>{try{P=await paper(live.y)}catch{return ask('The paper did not load. Check your connection and try again.',[['OK']])}A=live;run()};
-  const cv=$('cv');
-  three().then(()=>{if(!cv.isConnected||scene)return;root.classList.add('gl');
-    scene=coinScene(cv,{items:list,first:cur,word:left>0?String(left):'₹',
-      progress:()=>Math.max(0,Math.min(1,(scrollY-track.offsetTop)/Math.max(1,track.offsetHeight-innerHeight))),
-      onProgress:p=>{const k=p<.17?'1':p<.36?'':p<.63?'2':p<.8?'':'3';if(stage.dataset.p!==k)stage.dataset.p=k},
-      place:r=>sts.forEach((b,i)=>{const q=r[i];b.style.cssText=`left:${q.x-q.w/2}px;top:${q.y-q.h}px;width:${q.w}px;padding-top:${q.h+q.w*.1+16}px`})});
-  }).catch(e=>{console.error(e);root.classList.remove('gl');scene=null});
+  else $('open').onclick=()=>setup(cur.y);
+  window.revPop?.();
 }
-// the 3D library loads after the page is usable; without it the list of papers still works
-let lib=null;
-function three(){return lib||=Promise.all([new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';s.onload=ok;s.onerror=no;document.head.append(s)}),Promise.race([Promise.all([document.fonts?.load('400 40px "Archivo Black"','0123456789'),document.fonts?.load('700 40px "Instrument Sans"')]).catch(()=>{}),new Promise(r=>setTimeout(r,2500))])])}
 const MODE={A:'Grade A mock',F:'All 200 questions',T:'All subjects'};
 const nameOf=y=>y==='all'?'All types test':`${y} paper`;
 function plan(p,mode){
@@ -134,7 +119,7 @@ async function setupAll(){
 function ask(t,bs){const d=$('dlg');d.innerHTML=`<p>${t}</p><div>${bs.map((b,i)=>`<button data-i="${i}" class="${b[2]?'p':''}">${b[0]}</button>`).join('')}</div>`;d.querySelectorAll('button').forEach(b=>b.onclick=()=>{d.close();bs[+b.dataset.i][1]?.()});if(!d.open)d.showModal()}
 const sec=()=>A.secs[A.si],qid=()=>sec().q[A.qi];
 const save=()=>store.set('live',A);
-function run(){scene?.stop();scene=null;main.hidden=true;exam.hidden=false;$('ttl').textContent=`${nameOf(A.y)}: ${MODE[A.mode]||SHORT[A.mode]}`;last=performance.now();clearInterval(tick);tick=setInterval(step,250);openQ(A.qi);clock()}
+function run(){main.hidden=true;exam.hidden=false;$('ttl').textContent=`${nameOf(A.y)}: ${MODE[A.mode]||SHORT[A.mode]}`;last=performance.now();clearInterval(tick);tick=setInterval(step,250);openQ(A.qi);clock()}
 let sv=0;
 function step(){const n=performance.now(),d=(n-last)/1000;last=n;A.left-=d;if(sec().s!=='DE')A.tm[qid()]=(A.tm[qid()]||0)+d;clock();if(A.left<=0){if($('dlg').open)$('dlg').close();next(true)}else if(n-sv>1000){sv=n;save()}}
 function clock(){$('tm').textContent='Time left '+fmt(A.left);$('tm').classList.toggle('low',A.left<=120)}
@@ -174,7 +159,7 @@ function score(p,h){return h.secs.filter(s=>s.s!=='DE').map(s=>{let c=0,w=0,t=0;
 function finish(){clearInterval(tick);store.del('live');const h=A,r=score(P,h);h.net=r.reduce((a,x)=>a+x.net,0);h.max=r.reduce((a,x)=>a+x.n,0);for(const k in h.tm)h.tm[k]=Math.round(h.tm[k]);delete h.left;A=null;saveHist(h);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});result(h)}
 // All types test: the types answered wrong or left blank, each linked to its fast solution
 function weak(p,h){const bad=h.secs.map(s=>[s.s,s.q.filter(i=>h.ans[i]!==p.q[i].k)]).filter(x=>x[1].length);
-  return`<h2>Types to revise</h2>${bad.length?`<p>These are the types you got wrong or left blank. ${bad.some(x=>x[0]!=='GA')?'Press one to open its fast solution.':''}</p>${bad.map(([s,q])=>`<h3>${SHORT[s]} (${q.length})</h3><ul>${q.map(i=>{const x=p.q[i],w=h.ans[i]==null?'left blank':'wrong';return`<li>${s==='GA'?esc(x.tn):`<button class="lk" data-t="${x.c}|${x.t}">${esc(x.tn)}</button>`} <span class="mut">${w}</span></li>`}).join('')}</ul>`).join('')}`:'<p>None. You got every type right.</p>'}`}
+  return`<h2>Types to revise</h2>${bad.length?`<p>These are the types you got wrong or left blank. Press one to open its solution.</p>${bad.map(([s,q])=>`<h3>${SHORT[s]} (${q.length})</h3><ul>${q.map(i=>{const x=p.q[i],w=h.ans[i]==null?'left blank':'wrong';return`<li><button class="lk" data-t="${x.c}|${x.t}">${esc(x.tn)}</button> <span class="mut">${w}</span></li>`}).join('')}</ul>`).join('')}`:'<p>None. You got every type right.</p>'}`}
 async function result(h){
   show('result','<p>Loading your result…</p>');let p;try{p=await paper(h.y)}catch{show('result','<p>The paper did not load. Check your connection.</p><button id="bk">Back</button>');$('bk').onclick=home;return}
   const r=score(p,h),T=r.reduce((a,x)=>({n:a.n+x.n,c:a.c+x.c,w:a.w+x.w,net:a.net+x.net,t:a.t+x.t}),{n:0,c:0,w:0,net:0,t:0});
