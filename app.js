@@ -124,7 +124,7 @@ const typeLine=q=>`<div class="tyl"><b>Type: ${esc(q.tn)}</b><span>${esc(q.cn)}<
 /* checklist of every type: a type is ticked as soon as its question is opened in the test */
 const tk=q=>q.c+'|'+q.t,seen=()=>store.get('tyseen',{});
 function tickTypes(p,h){const s=seen();let n=0;for(const k in h.st)if(p.q[k]?.tn&&!s[tk(p.q[k])]){s[tk(p.q[k])]=1;n++}if(n)store.set('tyseen',s);ckBtn(p)}
-function ckBtn(p){const s=seen();$('ckb').textContent=`Types checklist (${p.q.filter(q=>s[tk(q)]).length}/${p.q.length})`}
+function ckBtn(p){const s=seen();$('ckb').innerHTML=`Types <span>checklist </span>(${p.q.filter(q=>s[tk(q)]).length}/${p.q.length})`}
 function checklist(p){const d=$('dlg'),s=seen(),live=!!A&&!exam.hidden&&A.y==='all',cur=live&&sec().q.includes(qid())?qid():-1,cnt=l=>l.filter(i=>s[tk(p.q[i])]).length,all=p.q.map((q,i)=>i);
   d.innerHTML=`<div class="ckl"><div class="ckh"><h2 tabindex="-1">Types checklist</h2><button class="p" id="ckx">Close</button></div><p><b>${cnt(all)} of ${all.length} types opened.</b> A type is ticked by itself when you open its question in the test.${live?' The clock is still running. Press a type of this subject to go to its question.':''}</p>
   <p class="mut">Stars show how often the type came in the nine papers: 5 stars 20 times or more, 4 stars 10 to 19, 3 stars 5 to 9, 2 stars 2 to 4, 1 star once.</p>
