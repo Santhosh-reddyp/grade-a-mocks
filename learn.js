@@ -40,7 +40,7 @@ const done1=(P,c,y,i,a)=>{const q=P[y].q[i],w=c.warn[y+'-'+i];return ref(y,i,q)+
 // General Awareness: fixed facts stay true, news belongs to the year of the paper
 const isNews=(y,i)=>{const k=y+'-'+i,c=CH.find(c=>k in c.qt);return !!c.ty[c.qt[k]][2]};
 const fixN=c=>c.ty.filter(t=>!t[2]).reduce((n,t)=>n+Object.values(t[1]).reduce((a,b)=>a+b,0),0);
-const fixO=()=>store.get('gfix',true);
+const fixO=()=>store.get('gfix',false);
 const chosen=box=>{const b=box.querySelector('.po[aria-pressed=true]');return b?+b.dataset.j:null};
 const choose=b=>{const on=b.getAttribute('aria-pressed')==='true';b.parentNode.querySelectorAll('.po').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed',String(!on))};
 // question types asked in this chapter, most asked first
@@ -49,7 +49,7 @@ const types=c=>{const ys=YRS.filter(y=>c.items[y]),m=Math.max(...c.ty.flatMap(t=
 async function chapter(c,back){
   show('learn','<p>Loading the chapter…</p>');
   const P={};try{await Promise.all([...new Set([...yrs().filter(y=>c.items[y]),...c.solved.flatMap(s=>s.q.map(x=>x[0]))])].map(async y=>P[y]=await paper(y)))}catch{return fail()}
-  const ga=c.s==='GA',lf=(c,y)=>left(c,y).filter(i=>!ga||!fixO()||!isNews(y,i)),ys=yrs().filter(y=>lf(c,y).length),pr=prac();
+  const ga=c.s==='GA',hf=ga&&yrs().some(y=>left(c,y).some(i=>!isNews(y,i))),lf=(c,y)=>left(c,y).filter(i=>!hf||!fixO()||!isNews(y,i)),ys=yrs().filter(y=>lf(c,y).length),pr=prac();
   let cur=ys.find(y=>lf(c,y).some(i=>pr[y+'-'+i]==null))||ys[0];
   const order=CH.filter(x=>x.s===c.s).sort((a,b)=>b.n-a.n),nx=order[order.indexOf(c)+1];
   show('learn',`<div class="lr"><button id="bk">Back to chapters</button><h1>${esc(c.t)}</h1><p>${c.how}</p>${types(c)}
@@ -57,7 +57,7 @@ async function chapter(c,back){
   ${ga?'':'<h2>Learn from these first</h2><p>Try each one. Choose an option, then press Show answer.</p>'}${c.solved.map((s,n)=>{const f=s.q[0],g=P[f[0]].q[f[1]].g,one=s.q.length===1;
     return`<article class="sv"><div>${g>=0?`<details open><summary>Directions</summary>${bl(P[f[0]].groups[g])}</details>`:''}${s.q.map(([y,i])=>`<div class="tq" data-n="${n}" data-q="${y}-${i}">${ask1(P,y,i,null)}</div>`).join('')}</div><div class="wk" id="wk${n}">${one?'<p class="mut">The working appears here after you press Show answer.</p>':`<p class="mut">The working covers all ${s.q.length} questions and gives their answers.</p><button data-w="${n}">Show working</button>`}</div></article>`}).join('')}
   <details class="trp"><summary>${ga?'Be careful with these':'Traps in the papers (gives away some answers)'}</summary><ul>${c.traps.map(x=>`<li>${x}</li>`).join('')}</ul></details>
-  <h2 id="pq">${ga?'Past questions':'Every other question in this chapter'}</h2>${ga?`<label class="c hold"><input type="checkbox" id="gfx" ${fixO()?'checked':''}><span>Show only fixed facts. Untick it to see the old news questions too.</span></label>`:''}<p>${ga?'Choose an option, then press Show answer.':full(c)===c.n?'All of these have full working too. It opens with the answer.':'These show the answer. Full working is being added chapter by chapter.'}</p>${heldBox()}${ys.length?`<div class="seg" role="group" aria-label="Paper">${ys.map(y=>`<button data-y="${y}">${y}</button>`).join('')}</div><p id="sc" role="status"></p><div id="pl2"></div><p class="seg"><button id="rs">Clear my answers for this paper</button>${nx?` <button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button>`:''}</p>`:`<p>${ga?'No questions to show. Change the two boxes above to see more.':held()?'Every question of this chapter is solved above.':'The remaining questions of this chapter are in the hidden papers.'}</p>${nx?`<p><button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button></p>`:''}`}</div>`);
+  <h2 id="pq">${ga?'Past questions':'Every other question in this chapter'}</h2>${hf?`<label class="c hold"><input type="checkbox" id="gfx" ${fixO()?'checked':''}><span>Show only fixed facts. This hides the old news questions.</span></label>`:ga?'<p>These questions were all news of their year. Use them to see what RBI asks, then read the latest news on the same things.</p>':''}<p>${ga?'Choose an option, then press Show answer.':full(c)===c.n?'All of these have full working too. It opens with the answer.':'These show the answer. Full working is being added chapter by chapter.'}</p>${heldBox()}${ys.length?`<div class="seg" role="group" aria-label="Paper">${ys.map(y=>`<button data-y="${y}">${y}</button>`).join('')}</div><p id="sc" role="status"></p><div id="pl2"></div><p class="seg"><button id="rs">Clear my answers for this paper</button>${nx?` <button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button>`:''}</p>`:`<p>${ga?'No questions to show. Change the two boxes above to see more.':held()?'Every question of this chapter is solved above.':'The remaining questions of this chapter are in the hidden papers.'}</p>${nx?`<p><button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button></p>`:''}`}</div>`);
   $('bk').onclick=back||draw;if(back)$('bk').textContent='Back';if($('nx2'))$('nx2').onclick=()=>chapter(nx);
   const work=n=>{$('wk'+n).innerHTML=`<h3>Working</h3><ol>${c.solved[n].st.map(x=>`<li>${x}</li>`).join('')}</ol>`};
   main.querySelectorAll('.tq').forEach(t=>t.onclick=e=>{const b=e.target.closest('.po');if(b)return choose(b);if(!e.target.closest('.sa'))return;
@@ -152,7 +152,7 @@ function rday(d){
   let id=0;const M=[];
   const card=x=>{const n=id++;M.push(x);return`<article class="rc" id="rc${n}"><h3>${esc(x.n)}</h3><p class="mut">${esc(x.c.t)}, asked ${x.q} ${x.q===1?'time':'times'} ${mark(x)}</p><p><b>You see:</b> ${esc(x.f.s)}</p><p class="mut">Say the first step in your head. Then check.</p><button data-n="${n}" class="p rs">Check</button></article>`};
   const lists=`<h2>Remember ${d===17?'all of these':now?'today':'on this day'}</h2>${fx.map(([s,l])=>`<h3>${SHORT[s]}</h3><ul>${l.map(f=>`<li>${esc(f[1])}</li>`).join('')}</ul>`).join('')}`;
-  const gb=p.g?`<h2>General Awareness</h2><article class="rc" id="gad"><h3>${esc(gch(p).t)}</h3><p>Read “What to learn”, then practise the fixed facts. After that, read today’s current affairs for 20 minutes.</p><p class="seg"><button class="p" id="go1">Open this chapter</button><button id="gd">${rv()['GA|'+p.g]?'Done':'Mark as done'}</button></p></article>`:'';
+  const gb=p.g?`<h2>General Awareness</h2><article class="rc" id="gad"><h3>${esc(gch(p).t)}</h3><p>Read “What to learn”, then try the past questions. After that, read today’s current affairs for 20 minutes.</p><p class="seg"><button class="p" id="go1">Open this chapter</button><button id="gd">${rv()['GA|'+p.g]?'Done':'Mark as done'}</button></p></article>`:'';
   show('rev',`<div class="lr"><button id="bk">Back to timetable</button><h1>${wd(d)}</h1>
   <p>${p.m?`Take the ${p.m} mock first. Then do these few cards. `:''}${d===17?'Only read today.':'Revision only. Give each card a minute or two.'}</p>${p.d===17?lists:lists+secs.map(([h,l])=>`<h2>${h} <small>(${l.length})</small></h2><div class="rg">${l.map(card).join('')}</div>`).join('')+gb}
   <p class="seg">${d<17?`<button id="nd">See ${wd(d+1)}</button>`:''}</p></div>`);
