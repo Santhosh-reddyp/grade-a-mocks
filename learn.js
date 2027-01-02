@@ -26,14 +26,10 @@ function draw(){
   $('held').onchange=e=>{store.set('hide3',e.target.checked);const y=scrollY;draw();scrollTo(0,y);$('held').focus()};
   main.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>chapter(CH.find(c=>c.id===b.dataset.c)));
 }
-const ref=(y,i,q)=>`<p class="tag">${y} paper, Q${q.o}</p>`;
-// an unanswered question: options can be chosen and changed, nothing is given away until Show answer
-const ask1=(P,y,i,pick)=>{const q=P[y].q[i];return ref(y,i,q)+bl(q.q)+`<div class="ops">${q.a.map((o,j)=>`<button class="po" data-j="${j}" aria-pressed="${pick===j}"><b>${L[j]}.</b><span>${bl(o)}</span></button>`).join('')}</div><button class="p sa">Show answer</button>`};
 // working for one question; a set also has shared first steps
 const li=a=>`<ol>${a.map(x=>`<li>${x}</li>`).join('')}</ol>`;
 const work1=s=>!s?'':`<div class="wk w1"><h3>Working</h3>${s.length>1?`<details open><summary>First steps for the whole set</summary>${li(s[0])}</details>`:''}${li(s[s.length-1])}</div>`;
 const full=c=>c.solved.reduce((n,s)=>n+s.q.length,0)+Object.keys(c.sol).length;
-const done1=(P,c,y,i,a)=>{const q=P[y].q[i],w=c.warn[y+'-'+i];return ref(y,i,q)+bl(q.q)+`<div class="ops">${opts(q,a,1)}</div><p class="res" tabindex="-1"><b>${a==null?`The answer is ${L[q.k]}.`:a===q.k?'Right.':`Wrong. The answer is ${L[q.k]}.`}</b></p>${isNews(y,i)?`<p class="mut">This was news or a limit in ${y}. Check the latest one before you learn it.</p>`:''}${c.s==='GA'?why(y+'-'+i):work1(c.sol[y+'-'+i])}${w?`<p class="mut">${w}</p>`:q.n?`<p class="mut">${esc(q.n)}</p>`:''}`};
 // General Awareness: a short explanation and pages to check it on
 let GS=null;
 const getGs=()=>Promise.resolve(JSON.parse(PACK.data['gsrc.json']));
@@ -43,35 +39,89 @@ const why=k=>{const g=GS?.[k];if(!g)return'';const a=(l,t)=>l.length?`<p class="
 const isNews=(y,i)=>{const k=y+'-'+i,c=CH.find(c=>k in c.qt);return !!c.ty[c.qt[k]][2]};
 const fixN=c=>c.ty.filter(t=>!t[2]).reduce((n,t)=>n+Object.values(t[1]).reduce((a,b)=>a+b,0),0);
 const fixO=()=>store.get('gfix',false);
-const chosen=box=>{const b=box.querySelector('.po[aria-pressed=true]');return b?+b.dataset.j:null};
-const choose=b=>{const on=b.getAttribute('aria-pressed')==='true';b.parentNode.querySelectorAll('.po').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed',String(!on))};
-async function chapter(c,back){
+/* One question on the screen at a time: letters, Previous and Next, and a number grid. Used by Chapters, Fast solutions and saved questions. */
+const FA={}; // Fast solutions answers, kept until the page is closed
+const saved=()=>store.get('rvq',{});
+const plain=x=>x.map(b=>typeof b==='string'?b.replace(/<[^>]+>/g,''):'#'.repeat(400)).join('');
+const chSel=c=>`<label class="qsel">Chapter <select id="qch">${SUBJ.map(s=>`<optgroup label="${SHORT[s]}">${CH.filter(x=>x.s===s).sort((a,b)=>b.n-a.n).map(x=>`<option value="${x.id}" ${x===c?'selected':''}>${esc(x.t)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+function quiz(o){ // o: items [{c,y,i,n}], P papers, at, fast, pick(c) for the chapter box, moved(k), extra html
+  const host=$('qz'),T=o.items,picks={},open=new Set();let n=Math.min(Math.max(o.at||0,0),T.length-1);
+  // long chapters get a smaller heading, and everything stays inside the window: only the text boxes scroll
+  const len=t=>{const q=o.P[t.y].q[t.i];return plain(q.q)+q.a.map(plain).join('')+(q.g>=0?plain(o.P[t.y].groups[q.g]):'')},tight=T.filter(t=>len(t).length>420).length>T.length*.15;host.closest('.one').classList.toggle('tight',tight);
+  const room=()=>{const top=host.getBoundingClientRect().top+scrollY;host.style.setProperty('--room',Math.max(360,innerHeight-top-16)+'px')};
+  const rs=()=>host.isConnected?room():removeEventListener('resize',rs);addEventListener('resize',rs);
+  const key=t=>t.y+'-'+t.i,all=()=>o.fast?FA:prac(),put=(k,v)=>{const p=all();if(v)p[k]=v;else delete p[k];if(!o.fast)store.set('prac',p)};
+  const sets=c=>c._st||=Object.fromEntries(c.solved.flatMap(s=>s.q.map(x=>[x.join('-'),s])));
+  const setW=(c,k)=>{const s=sets(c)[k];if(!s)return'';const l=li(s.st);return s.q.length===1?`<h3>Working</h3>${l}`:`<details><summary>Working for the whole set (gives the answers to its ${s.q.length} questions)</summary>${l}</details>`};
+  const inner=h=>h.replace(/^<div[^>]*>|<\/div>$/g,'');
+  const solve=t=>{const{c,y,i}=t,k=key(t),q=o.P[y].q[i],w=c.warn[k],f=o.fast&&FX.find(f=>f.id===c.id).ty[t.n],m=f&&more(f);
+    const main=c.s==='GA'?inner(why(k)):o.fast?`<h3>Slow way (skip this)</h3><p>${esc(f.n)}</p><h3>Fast way, step by step</h3>${li(f.st.map(esc))}<h3>Remember for this type</h3><p>${esc(f.r)}</p>`:inner(work1(c.sol[k]))+setW(c,k);
+    return(main||'<p>No working is written for this one yet. The answer is from the paper’s key.</p>')+(isNews(y,i)?`<p class="mut">This was news or a limit in ${y}. Check the latest one before you learn it.</p>`:'')+(w?`<p class="mut">${w}</p>`:q.n?`<p class="mut">${esc(q.n)}</p>`:'')+(m?`<p class="mut">More of this type in the papers: ${m}</p>`:'')};
+  const more=f=>{const g={};f.o.forEach(([y,o])=>(g[y]||=[]).push(o));return Object.keys(g).map(y=>`${y}: Q${g[y].join(', Q')}`).join('. ')};
+  const wait=t=>o.fast&&HELD.includes(t.y)&&!held()&&!open.has(t.n);
+  function draw(foc){
+    const t=T[n],{c,y,i}=t,k=key(t),q=o.P[y].q[i],d=all()[k],ty=c.ty[c.qt[k]],shut=wait(t),g=q.g>=0?o.P[y].groups[q.g]:null,long=g&&!shut&&plain(g).length>330,pk=d?d[0]:picks[k]??null;
+    const dir=g&&!shut?`<div class="qd" ${long?'tabindex="0" role="region" aria-label="Directions"':''}>${bl(g)}</div>`:'';
+    const f=ty[1],tot=Object.values(f).reduce((a,b)=>a+b,0),fx=o.fast&&FX.find(f=>f.id===c.id).ty[t.n];
+    const sv=d&&!shut?`<div class="wk w1" id="qw" tabindex="-1">${solve(t)}</div>`:'';
+    $('ql').className=long||sv?'two':'';
+    $('ql').innerHTML=`<div class="mid">${long?dir:''}<div class="qm" ${tight?'tabindex="0" role="region" aria-label="Question"':''}><h2 class="qn" tabindex="-1">${o.fast?`Type ${n+1}: ${esc(ty[0])}`:`Question ${n+1}, ${y} paper, Q${q.o}`}</h2>${o.fast?`<p class="qt2">${stars(tot)} ${times(tot)}. This one: ${y} paper, Q${q.o}</p>${fx.s?`<p class="qt2"><b>How to spot it:</b> ${esc(fx.s)}</p>`:''}`:o.mixed?`<p class="qt2">${esc(c.t)}</p>`:''}
+    ${shut?`<p>This type came only in the papers you chose to hide. The example is from the ${y} paper, planned for ${WAIT[y]}.</p><button id="qo">Show it anyway</button>`:`${long?'':dir}<div class="qx">${bl(q.q)}<div class="ol">${q.a.map((a,j)=>`<div class="oo${d&&j===q.k?' ok':d&&j===pk?' no':''}" data-o="${j}"><b>(${L[j]})</b><div>${bl(a)}</div></div>`).join('')}</div></div>`}${long?sv:''}</div>${long?'':sv}</div>
+    <div class="qa"><div class="let" role="group" aria-label="Your answer">${shut?'':q.a.map((a,j)=>`<button data-j="${j}" aria-pressed="${pk===j}" class="${d&&j===q.k?'ok':d&&j===pk?'no':''}" ${d?'disabled':''}>(${L[j]})</button>`).join('')}</div><div class="pn"><button id="qp" ${n?'':'disabled'}>Previous</button><button class="p" id="qnx" ${n<T.length-1?'':'disabled'}>Next</button></div></div>
+    <p id="sc" role="status">${shut?'':d?`<b>${d[0]==null?`The answer is (${L[q.k]}).`:d[1]?'Right.':`Wrong. The answer is (${L[q.k]}).`}</b>`:pk==null?'Choose an answer.':`You chose (${L[pk]}). Press Show solution to check.`}</p>
+    <div class="qc">${chSel(c)}<button id="qr">${saved()[k]?'Remove from Revision':'Add to Revision'}</button>${shut?'':`<button id="qs">${d?'Try again':'Show solution'}</button>`}</div>`;
+    grid();room();o.moved?.(k);
+    $('qp').onclick=()=>go(n-1,'qp');$('qnx').onclick=()=>go(n+1,'qnx');
+    $('qch').onchange=e=>o.pick(CH.find(x=>x.id===e.target.value));
+    $('qr').onclick=()=>{const s=saved();if(s[k])delete s[k];else s[k]=c.id;store.set('rvq',s);draw('qr');$('sc').textContent=s[k]?'Added. It is in the Revision page, under “Questions you added”.':'Removed from Revision.'};
+    if($('qo'))$('qo').onclick=()=>{open.add(t.n);draw()};
+    const sel=j=>{if(d)return;picks[k]=picks[k]===j?null:j;draw();$('ql').querySelector(`[data-j="${j}"]`).focus({preventScroll:true})};
+    $('ql').querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>sel(+b.dataset.j));$('ql').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{if(!getSelection().toString())sel(+b.dataset.o)});
+    if($('qs'))$('qs').onclick=()=>{if(d){put(k);picks[k]=null;draw('qs')}else{put(k,[pk,pk===q.k?1:0]);draw();const w=$('qw'),m=w.closest('.qm');w.focus({preventScroll:true});if(innerWidth<=800)w.scrollIntoView({block:'nearest'});else if(m)m.scrollTop=w.offsetTop-m.offsetTop-8}};
+    if(foc){const b=$(foc);(b&&!b.disabled?b:$('ql').querySelector('.qn')).focus({preventScroll:true})}
+  }
+  function grid(){const p=all(),ks=T.map(key),dn=ks.filter(k=>p[k]),r=dn.filter(k=>p[k][1]);
+    const old=$('qg').querySelector('.gr')?.scrollTop||0;
+    $('qg').innerHTML=`<div class="gr">${T.map((t,j)=>{const v=p[ks[j]],s=!v?'':v[0]==null?'sh':v[1]?'ok':'no';return`<button data-n="${j}" class="${s}${j===n?' cur':''}" ${j===n?'aria-current="true"':''} aria-label="${o.fast?'Type':'Question'} ${j+1}${s==='ok'?', right':s==='no'?', wrong':s?', solution seen':''}">${j+1}</button>`}).join('')}</div><p>${dn.length?`${dn.length} of ${T.length} done, ${r.length} right`:`${T.length} ${o.fast?(T.length===1?'type':'types'):(T.length===1?'question':'questions')}`}</p>`;
+    $('qg').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>go(+b.dataset.n));
+    const G=$('qg').querySelector('.gr'),C=G.querySelector('.cur');G.scrollTop=old;if(C.offsetTop<G.scrollTop||C.offsetTop+C.offsetHeight>G.scrollTop+G.clientHeight)G.scrollTop=C.offsetTop-G.clientHeight/2}
+  function go(j,foc){n=j;draw(foc||'');if(!foc)$('ql').querySelector('.qn').focus({preventScroll:true});if(host.getBoundingClientRect().top<0)host.scrollIntoView()}
+  draw();
+}
+const QZ='<div id="qz" class="qz"><div id="ql"></div><aside id="qg" aria-label="Questions"></aside></div>';
+const pos=()=>store.get('qpos',{});
+async function chapter(c,back,yr=0){
+  sub=c.s;store.set('lsub',sub);
   show('learn','<p>Loading the chapter…</p>');
   const P={};try{if(c.s==='GA')GS||=await getGs();await Promise.all(yrs().filter(y=>c.items[y]).map(async y=>P[y]=await paper(y)))}catch{return fail()}
-  const ga=c.s==='GA',hf=ga&&yrs().some(y=>left(c,y).some(i=>!isNews(y,i))),lf=y=>left(c,y).filter(i=>!hf||!fixO()||!isNews(y,i)),ys=yrs().filter(y=>lf(y).length).reverse();
-  let cur=0; // 0 = every year
-  const order=CH.filter(x=>x.s===c.s).sort((a,b)=>b.n-a.n),nx=order[order.indexOf(c)+1],all=ys.reduce((n,y)=>n+lf(y).length,0);
-  show('learn',`<div class="lr"><button id="bk">Back to chapters</button><h1>${esc(c.t)}</h1><p>${c.how}</p>
-  <details class="trp"><summary>${ga?'What to learn':'Fastest way'}</summary><ol>${c.fast.map(x=>`<li>${x}</li>`).join('')}</ol></details>
-  <details class="trp"><summary>${ga?'Be careful with these':'Traps in the papers (gives away some answers)'}</summary><ul>${c.traps.map(x=>`<li>${x}</li>`).join('')}</ul></details>
-  <h2 id="pq">${all===c.n?`All ${c.n} questions`:`${all} of ${c.n} questions`}</h2>${hf?`<label class="c hold"><input type="checkbox" id="gfx" ${fixO()?'checked':''}><span>Show only fixed facts. This hides the old news questions.</span></label>`:ga?'<p>These questions were all news of their year. Use them to see what RBI asks, then read the latest news on the same things.</p>':''}${heldBox()}
-  ${ys.length?`<div class="seg" role="group" aria-label="Paper"><button data-y="0">All years (${all})</button>${ys.map(y=>`<button data-y="${y}">${y} (${lf(y).length})</button>`).join('')}</div><p id="sc" role="status"></p><div id="pl2"></div><p class="seg"><button id="rs">Clear my answers here</button>${nx?` <button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button>`:''}</p>`:`<p>All the questions of this chapter are in the hidden papers. Untick the box above to see them.</p>${nx?`<p><button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button></p>`:''}`}</div>`);
-  $('bk').onclick=back||draw;if(back)$('bk').textContent='Back';if($('nx2'))$('nx2').onclick=()=>chapter(nx);
-  $('held').onchange=async e=>{store.set('hide3',e.target.checked);await chapter(c,back);$('pq').scrollIntoView();$('held').focus({preventScroll:true})};
-  if($('gfx'))$('gfx').onchange=async e=>{store.set('gfix',e.target.checked);await chapter(c,back);$('pq').scrollIntoView();$('gfx').focus({preventScroll:true})};
+  const ga=c.s==='GA',hf=ga&&yrs().some(y=>left(c,y).some(i=>!isNews(y,i))),lf=y=>left(c,y).filter(i=>!hf||!fixO()||!isNews(y,i)),ys=yrs().filter(y=>lf(y).length).reverse(),all=ys.reduce((n,y)=>n+lf(y).length,0);
+  if(!ys.includes(yr))yr=0;
+  const items=(yr?[yr]:ys).flatMap(y=>lf(y).map(i=>({c,y,i}))),order=CH.filter(x=>x.s===c.s).sort((a,b)=>b.n-a.n),nx=order[order.indexOf(c)+1];
+  show('learn',`<div class="lr one"><button id="bk">${back?'Back':'Back to chapters'}</button><h1>${esc(c.t)}</h1><p class="sub"><span id="pq">${all===c.n?`${c.n} questions`:`${all} of ${c.n} questions`}</span> from the nine papers. <b>Quick way:</b> ${c.fast[0]}</p>
+  ${ys.length?QZ:'<p>All the questions of this chapter are in the hidden papers. Untick the box below to see them.</p>'}
+  <details class="trp" id="tip"><summary>Paper, tips and settings</summary>
+  ${ys.length?`<p><label class="qsel">Paper <select id="qy"><option value="0">All years (${all})</option>${ys.map(y=>`<option value="${y}" ${y===yr?'selected':''}>${y} (${lf(y).length})</option>`).join('')}</select></label> <button id="rs">Clear my answers here</button></p>`:''}
+  <p>${c.how}</p><h3>${ga?'What to learn':'Fastest way'}</h3><ol>${c.fast.map(x=>`<li>${x}</li>`).join('')}</ol>
+  <details><summary>${ga?'Be careful with these':'Traps in the papers (gives away some answers)'}</summary><ul>${c.traps.map(x=>`<li>${x}</li>`).join('')}</ul></details>
+  ${hf?`<label class="c hold"><input type="checkbox" id="gfx" ${fixO()?'checked':''}><span>Show only fixed facts. This hides the old news questions.</span></label>`:ga?'<p>These questions were all news of their year. Use them to see what RBI asks, then read the latest news on the same things.</p>':''}${heldBox()}</details>
+  ${nx?`<p class="seg"><button id="nx2">Next chapter: ${esc(nx.t)}</button></p>`:''}</div>`);
+  const again=async id=>{await chapter(c,back,yr);$('tip').open=true;$(id)?.focus()};
+  $('bk').onclick=back||draw;if($('nx2'))$('nx2').onclick=()=>chapter(nx,back);
+  $('held').onchange=e=>{store.set('hide3',e.target.checked);again('held')};
+  if($('gfx'))$('gfx').onchange=e=>{store.set('gfix',e.target.checked);again('gfx')};
   if(!ys.length)return;
-  const show1=()=>cur?[cur]:ys,keys=()=>show1().flatMap(y=>lf(y).map(i=>y+'-'+i));
-  const status=()=>{const p=prac(),l=keys(),d=l.filter(k=>p[k]?.[0]!=null),r=d.filter(k=>p[k][1]).length;$('sc').textContent=`${cur?cur+' paper: ':''}${l.length} ${l.length===1?'question':'questions'}. ${d.length?`Answered ${d.length}, ${r} right.`:'Choose an option, then press Show answer.'}`};
-  // worked sets: the steps solve every question of the set together
-  const sets={};c.solved.forEach(s=>s.q.forEach(x=>sets[x.join('-')]=s));
-  const setW=k=>{const s=sets[k];if(!s)return'';const l=li(s.st);return s.q.length===1?`<div class="wk w1"><h3>Working</h3>${l}</div>`:`<div class="wk w1"><details><summary>Working for the whole set (gives the answers to its ${s.q.length} questions)</summary>${l}</details></div>`};
-  const body=(y,i)=>{const a=prac()[y+'-'+i];return a==null?ask1(P,y,i,null):done1(P,c,y,i,a[0])+setW(y+'-'+i)};
-  const list=()=>{main.querySelectorAll('[data-y]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.y===cur));
-    $('pl2').innerHTML=show1().map(y=>{let g=-9;return(cur?'':`<h3 class="yh">${y} paper (${lf(y).length})</h3>`)+lf(y).map(i=>{const q=P[y].q[i],d=q.g>=0&&q.g!==g?`<details open class="dr"><summary>Directions</summary>${bl(P[y].groups[q.g])}</details>`:'';g=q.g;return d+`<div class="pq" id="q${y}-${i}">${body(y,i)}</div>`}).join('')}).join('');status()};
-  $('pl2').onclick=e=>{const b=e.target.closest('.po');if(b)return choose(b);if(!e.target.closest('.sa'))return;const box=e.target.closest('.pq'),k=box.id.slice(1),[y,i]=k.split('-').map(Number),j=chosen(box),p=prac();p[k]=[j,j===P[y].q[i].k?1:0];store.set('prac',p);box.innerHTML=body(y,i);box.querySelector('.res').focus({preventScroll:true});status()};
-  main.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{cur=+b.dataset.y;list()});
-  $('rs').onclick=()=>{const p=prac();for(const k of keys())delete p[k];store.set('prac',p);list()};
-  list();
+  $('qy').onchange=e=>{chapter(c,back,+e.target.value)};
+  $('rs').onclick=()=>{const p=prac();for(const t of items)delete p[t.y+'-'+t.i];store.set('prac',p);again('rs')};
+  quiz({items,P,at:items.findIndex(t=>t.y+'-'+t.i===pos()[c.id]),pick:x=>chapter(x,back),moved:k=>{const p=pos();p[c.id]=k;store.set('qpos',p)}});
+}
+/* questions saved with Add to Revision, from any chapter */
+async function savedQ(back){
+  show('rev','<p>Loading…</p>');const P={},m=saved(),ks=Object.keys(m);
+  if(!ks.length)return back();
+  const items=ks.map(k=>{const[y,i]=k.split('-').map(Number);return{c:CH.find(c=>c.id===m[k]),y,i}}).filter(t=>t.c);
+  try{if(items.some(t=>t.c.s==='GA'))GS||=await getGs();await Promise.all([...new Set(items.map(t=>t.y))].map(async y=>P[y]=await paper(y)))}catch{return fail()}
+  show('rev',`<div class="lr one"><button id="bk">Back to timetable</button><h1>Questions you added</h1><p class="sub">${items.length} ${items.length===1?'question':'questions'} from your Add to Revision button. Press “Remove from Revision” when you know one well.</p>${QZ}</div>`);
+  $('bk').onclick=back;quiz({items,P,mixed:1,pick:x=>chapter(x,()=>savedQ(back))});
 }
 /* Fast solutions: one past question for each type, with a time-saving solution. */
 let FX=null,fsub=store.get('fsub','QA');
@@ -90,26 +140,14 @@ function fdraw(){
   main.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{fsub=b.dataset.s;store.set('fsub',fsub);fdraw();main.querySelector(`[data-s="${fsub}"]`).focus()});
   main.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>fchap(CH.find(c=>c.id===b.dataset.c)))}
 async function fchap(c,at,back){
+  fsub=c.s;store.set('fsub',fsub);
   show('fast','<p>Loading the chapter…</p>');
   const F=FX.find(f=>f.id===c.id).ty,P={};
   try{if(c.s==='GA')GS||=await getGs();await Promise.all([...new Set(F.map(f=>f.q[0]))].map(async y=>P[y]=await paper(y)))}catch{return fail()}
-  const order=CH.filter(x=>x.s===c.s).sort((a,b)=>b.n-a.n),nx=order[order.indexOf(c)+1],seen=new Set();
-  const dirs=(y,i)=>{const g=P[y].q[i].g;if(g<0)return'';const k=y+'-'+g,h=bl(P[y].groups[g]),open=!seen.has(k)&&h.replace(/<[^>]+>/g,'').length<1900;seen.add(k);return`<details ${open?'open':''}><summary>${c.id==='rc'?'Passage':'Directions'}${open?'':' (press to open)'}</summary>${h}</details>`};
-  const ask=(n,pick)=>{const[y,i]=F[n].q;return dirs(y,i)+`<div class="tq">${ask1(P,y,i,pick).replace('Show answer</button>',c.s==='GA'?'Show answer and source</button>':'Show fast solution</button>')}</div>`};
-  const more=f=>{const g={};f.o.forEach(([y,o])=>(g[y]||=[]).push(o));return Object.keys(g).map(y=>`${y}: Q${g[y].join(', Q')}`).join('. ')};
-  const sol=f=>`<h3>Slow way (skip this)</h3><p>${esc(f.n)}</p><h3>Fast way, step by step</h3>${li(f.st.map(esc))}<h3>Remember for this type</h3><p>${esc(f.r)}</p>`;
-  show('fast',`<div class="lr"><button id="bk">Back to all chapters</button><h1>${esc(c.t)}</h1><p>${c.ty.length} ${c.ty.length===1?'type':'types'}, one question each. Choose an option, then press ${c.s==='GA'?'Show answer and source':'Show fast solution'}.</p>
-  ${c.ty.map((t,n)=>{const f=F[n],y=f.q[0],k=Object.values(t[1]).reduce((a,b)=>a+b,0),m=more(f);
-    return`<section class="ft" id="ft${n}"><h2>Type ${n+1}: ${esc(t[0])}</h2><p class="mut">Asked ${k} ${k===1?'time':'times'}: ${Object.keys(t[1]).join(', ')}</p>${f.s?`<p><b>How to spot it:</b> ${esc(f.s)}</p>`:''}
-    <article class="sv"><div class="fq" data-n="${n}">${HELD.includes(y)&&!held()?`<p>This type came only in the papers you chose to hide. The example is from the ${y} paper, planned for ${WAIT[y]}.</p><button class="p fo">Show it anyway</button>`:ask(n,null)}</div><div class="wk" id="fw${n}"><p class="mut">${c.s==='GA'?'The explanation and source open here.':'The fast solution opens here.'}</p></div></article>${m?`<p class="mut">More of this type in the papers: ${m}</p>`:''}</section>`}).join('')}
-  <p class="seg">${nx?`<button class="p" id="nx2">Next chapter: ${esc(nx.t)}</button>`:''}</p></div>`);
-  $('bk').onclick=back||fdraw;if(back)$('bk').textContent='Back';if($('nx2'))$('nx2').onclick=()=>fchap(nx);if(at!=null)$('ft'+at).scrollIntoView();
-  main.querySelectorAll('.fq').forEach(b=>b.onclick=e=>{const n=+b.dataset.n,o=e.target.closest('.po');if(o)return choose(o);
-    if(e.target.closest('.fo')){b.innerHTML=ask(n,null);return}
-    if(!e.target.closest('.sa'))return;
-    const t=b.querySelector('.tq'),[y,i]=F[n].q,a=chosen(t),q=P[y].q[i],w=$('fw'+n);
-    t.innerHTML=ref(y,i,q)+bl(q.q)+`<div class="ops">${opts(q,a,1)}</div><p class="res" tabindex="-1"><b>${a==null?`The answer is ${L[q.k]}.`:a===q.k?'Right.':`Wrong. The answer is ${L[q.k]}.`}</b></p>`;
-    w.innerHTML=c.s==='GA'?why(y+'-'+i).replace(/^<div[^>]*>|<\/div>$/g,''):sol(F[n]);t.querySelector('.res').focus({preventScroll:true})});
+  const order=CH.filter(x=>x.s===c.s).sort((a,b)=>b.n-a.n),nx=order[order.indexOf(c)+1];
+  show('fast',`<div class="lr one"><button id="bk">${back?'Back':'Back to all chapters'}</button><h1>${esc(c.t)}</h1><p class="sub">${c.ty.length} ${c.ty.length===1?'type':'types'}, one question each. Choose an answer, then press Show solution${c.s==='GA'?' for the explanation and source':' for the fast way'}.</p>${QZ}${nx?`<p class="seg"><button id="nx2">Next chapter: ${esc(nx.t)}</button></p>`:''}</div>`);
+  $('bk').onclick=back||fdraw;if($('nx2'))$('nx2').onclick=()=>fchap(nx,0,back);
+  quiz({items:F.map((f,n)=>({c,y:f.q[0],i:f.q[1],n})),P,fast:1,at:at||0,pick:x=>fchap(x,0,back)});
 }
 const getCh=()=>Promise.resolve(JSON.parse(PACK.data['chapters.json'])),getFx=()=>Promise.resolve(JSON.parse(PACK.data['fast.json']));
 /* Revision: a timetable from 1 January to the day before the exam, with quick cards and a daily popup. */
@@ -134,8 +172,9 @@ function rlist(){
   show('rev',`<div class="lr"><button id="bk">Back to papers</button><h1>Revision</h1>
   <p>${t<18?`${18-t} ${18-t===1?'day':'days'} to the exam on 18 January. `:''}Every type comes once by 15 January. The last two days are for the ones you found hard and the lists.</p>
   <p><b>${dn} of ${all.length} types revised.</b></p>${t>=1&&t<=17?`<p><button class="p" id="td">Start today: ${wd(t)}</button></p>`:t<1?`<p>It starts on ${wd(1)}.</p>`:''}
+  ${Object.keys(saved()).length?`<p><button id="svq">Questions you added (${Object.keys(saved()).length})</button></p>`:''}
   <h2>Timetable</h2><div class="scroll"><table class="ct rt"><thead><tr><th>Day</th><th>What to revise</th><th class="n">Done</th></tr></thead><tbody>${PL.map(p=>`<tr${p.d===t?' class="now"':''}><td><button class="lk" data-d="${p.d}">${dte(p.d).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</button><span class="ex">${dte(p.d).toLocaleDateString('en-IN',{weekday:'long'})}${p.d===t?', today':''}</span></td><td>${p.m?`<b>${mockLine(p)}</b>, then light revision. `:''}${p.d===16?'Everything you marked “Revise again”, and the most asked types':p.d===17?'All the lists to remember. Nothing new.':chaps(p.t).map(esc).join(', ')}${p.g?`<span class="ex">General Awareness: ${esc(gch(p).t)}${rv()['GA|'+p.g]?' (done)':''}</span>`:''}</td><td class="n">${p.t.length?`${doneIn(p,r)} of ${p.t.length}`:''}</td></tr>`).join('')}<tr><td><b>${dte(18).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</b></td><td><b>Exam day</b></td><td></td></tr></tbody></table></div></div>`);
-  $('bk').onclick=home;if($('td'))$('td').onclick=()=>rday(t);
+  if($('svq'))$('svq').onclick=()=>savedQ(rlist);$('bk').onclick=home;if($('td'))$('td').onclick=()=>rday(t);
   main.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>rday(+b.dataset.d))}
 function rday(d){
   const p=PL[d-1],t=dno(),now=d===t;
